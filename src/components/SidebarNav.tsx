@@ -98,7 +98,7 @@ export default function SidebarNav({
       label: "Career Finder",
       subtitle: "Profile & 3 AI matches",
       icon: Compass,
-      status: hasCareers ? "3 Matches" : "Start",
+      status: hasCareers ? "3 Matches" : undefined,
       completed: hasCareers,
     },
     {
@@ -106,7 +106,7 @@ export default function SidebarNav({
       label: "Skill Gap Analyzer",
       subtitle: "Strengths & priorities",
       icon: BarChart3,
-      status: hasSkillGap ? "Ready" : "Step 2",
+      status: hasSkillGap ? "Ready" : undefined,
       completed: hasSkillGap,
     },
     {
@@ -114,7 +114,7 @@ export default function SidebarNav({
       label: "Learning Roadmap",
       subtitle: "Stages, tools & projects",
       icon: Map,
-      status: hasRoadmap ? "Ready" : "Step 3",
+      status: hasRoadmap ? "Ready" : undefined,
       completed: hasRoadmap,
     },
     { id: "cv", label: "CV Workspace", subtitle: "Analyze & improve your CV", icon: FileText },
@@ -231,7 +231,7 @@ export default function SidebarNav({
         </div>
       ) : (
         <div className="rounded-card border border-line bg-surface p-4 text-xs leading-relaxed text-ink-muted">
-          Complete your student profile to unlock 3 AI career matches, skill gap insights, and a custom roadmap.
+          Every tool works on its own. Start with any of them, or try Career Finder to explore 3 AI career matches.
         </div>
       )}
 

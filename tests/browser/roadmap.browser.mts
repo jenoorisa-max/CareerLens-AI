@@ -53,10 +53,11 @@ try {
 
   console.log("--- empty state");
   await nav("Learning Roadmap"); await sleep(300);
-  check("before Career Finder: 'Start with Career Finder', no request", (await text("Start with Career Finder")) && api.length === 0, api);
+  check("before Career Finder: the tool's own form opens (no prerequisite message), no request",
+    (await js(`!!document.querySelector('#rm-goal') && !!document.querySelector('[data-testid="rm-direct-empty"]')`)) && !(await text("Start with Career Finder")) && api.length === 0, api);
 
   console.log("--- generation, loading and overview");
-  await js(`${btn("Go to Career Finder")}.click()`); await sleep(300);
+  await nav("Career Finder"); await sleep(300);
   await js(`${btn("Try Sample Profile")}.click()`); await sleep(200);
   await js(`document.querySelector('button[type=submit]').click()`);
   await waitFor(`!!document.querySelector('[aria-label="Build Learning Roadmap for Mock Career 1"]')`, 30000, "careers");

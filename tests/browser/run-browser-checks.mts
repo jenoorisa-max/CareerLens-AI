@@ -105,6 +105,7 @@ const ok12 = await runCheck("Final motion polish: reveal, feedback, reduced moti
 const ok13 = await runCheck("CV Analyzer: upload, redaction, consent, analysis, shared cooldown", "tests/browser/cv-analyzer.browser.mts", { MOCK_DELAY_MS: "800" });
 const ok14 = await runCheck("CV Improver: reuse, consent, content review, suggestions, approval, quota messages", "tests/browser/cv-improver.browser.mts", { MOCK_DELAY_MS: "500" });
 const ok15 = await runCheck("CV PDF: placeholders block, approved content only, multi-page, preview, download, regenerate", "tests/browser/cv-pdf.browser.mts", { MOCK_DELAY_MS: "300" });
-const allOk = ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15;
+const ok16 = await runCheck("Independent tools: Skill Gap and Roadmap without Career Finder, optional prefills", "tests/browser/tools.browser.mts", { MOCK_SKILLGAP: "ok", MOCK_DELAY_MS: "800" });
+const allOk = ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15 && ok16;
 console.log(`\nBROWSER CHECKS: ${allOk ? "all passed" : "FAILED"}`);
 process.exit(allOk ? 0 : 1);

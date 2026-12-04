@@ -45,9 +45,10 @@ try {
 
   console.log("--- empty state");
   await nav("Skill Gap Analyzer"); await sleep(300);
-  check("before Career Finder: 'Complete Career Finder First', no request", (await text("Complete Career Finder First")) && api.length === 0, api);
-  await js(`${btn("Go to Career Finder")}.click()`); await sleep(300);
-  check("'Go to Career Finder' opens the form", (await title()) === "Career Finder" && (await js(`!!document.querySelector('#student-name')`)));
+  check("before Career Finder: the tool's own form opens (no prerequisite message), no request",
+    (await js(`!!document.querySelector('#sg-target-role') && !!document.querySelector('[data-testid="sg-direct-empty"]')`)) && !(await text("Complete Career Finder First")) && api.length === 0, api);
+  await nav("Career Finder"); await sleep(300);
+  check("Career Finder still opens from the sidebar", (await title()) === "Career Finder" && (await js(`!!document.querySelector('#student-name')`)));
 
   console.log("--- loading and results");
   await js(`${btn("Try Sample Profile")}.click()`); await sleep(200);

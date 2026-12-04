@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Circle,
   Compass,
+  FileText,
   Loader2,
   Map,
   Sparkles,
@@ -25,6 +26,7 @@ import {
   journeySteps,
   roadmapProgress,
   type JourneyInput,
+  type ToolCardKey,
 } from "../lib/dashboard";
 
 interface DashboardOverviewProps {
@@ -43,6 +45,8 @@ interface DashboardOverviewProps {
   onSkillGap: (career: CareerRecommendation) => void;
   /** Opens or requests a roadmap for a career (existing handler; cached results are reused). */
   onRoadmap: (career: CareerRecommendation) => void;
+  /** Short status per tool card from real results (src/lib/dashboard.ts toolStatuses). */
+  toolStatus?: Partial<Record<ToolCardKey, string>>;
 }
 
 const STEP_INFO = {
@@ -51,10 +55,12 @@ const STEP_INFO = {
   roadmap: { label: "Follow your roadmap", icon: Map },
 } as const;
 
-const FEATURES: Array<{ tab: ActiveTab; title: string; text: string; icon: typeof Compass }> = [
-  { tab: "finder", title: "Career Finder", text: "Get three career paths matched to your profile.", icon: Compass },
-  { tab: "skill-gap", title: "Skill Gap Analyzer", text: "See which skills transfer and what to learn next.", icon: BarChart3 },
-  { tab: "roadmap", title: "Learning Roadmap", text: "Follow a four-stage plan with resources and projects.", icon: Map },
+/** The four tools. Each one works on its own; none needs another tool first. */
+const FEATURES: Array<{ tab: ToolCardKey & ActiveTab; title: string; text: string; action: string; icon: typeof Compass }> = [
+  { tab: "finder", title: "Career Finder", text: "Get three career paths matched to your education, skills, interests and goals.", action: "Find careers", icon: Compass },
+  { tab: "skill-gap", title: "Skill Gap Analyzer", text: "Compare your skills with any target role and see what to learn first.", action: "Analyze skills", icon: BarChart3 },
+  { tab: "roadmap", title: "Learning Roadmap", text: "Get a staged plan with resources, projects and milestones for any goal.", action: "Plan learning", icon: Map },
+  { tab: "cv", title: "CV Workspace", text: "Analyze your CV, improve its wording honestly and export a PDF.", action: "Open CV tools", icon: FileText },
 ];
 
 function ProgressBar({ value, label }: { value: number; label: string }) {
@@ -73,7 +79,7 @@ function ProgressBar({ value, label }: { value: number; label: string }) {
 }
 
 export default function DashboardOverview(props: DashboardOverviewProps) {
-  const { profile, careerResults, pending, cooldownSeconds, onOpenFeature, onSkillGap, onRoadmap } = props;
+  const { profile, careerResults, pending, cooldownSeconds, onOpenFeature, onSkillGap, onRoadmap, toolStatus = {} } = props;
   const input: JourneyInput = props;
   const career = focusCareer(input);
   const next = getNextStep(input);
@@ -90,8 +96,8 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
   let nextAction: { label: string; onClick: () => void; requestsAI: boolean; busy: boolean } | null = null;
   switch (next.kind) {
     case "find-careers":
-      nextTitle = "Start with Career Finder";
-      nextText = "Tell CareerLens AI about your studies, skills, interests and goals to get three career paths matched to you.";
+      nextTitle = "Not sure where to start? Try Career Finder";
+      nextText = "Tell CareerLens AI about your studies, skills, interests and goals to get three career paths matched to you. Or open any tool below directly: each one works on its own.";
       nextAction = { label: "Open Career Finder", onClick: () => onOpenFeature("finder"), requestsAI: false, busy: pending.careers };
       break;
     case "analyze-skill-gap":
@@ -128,10 +134,11 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
         <p className="mt-2 max-w-reading text-ink-muted">
           {careerResults
             ? "Here is where you are in your career journey and what to do next."
-            : "Your career journey has three steps. Start by telling CareerLens AI about yourself."}
+            : "Four tools to explore careers, analyze skill gaps, plan your learning and strengthen your CV. Each one works on its own, so start with whichever you need."}
         </p>
 
-        {/* Journey stepper (real status) */}
+        {/* Journey stepper (real status; only once Career Finder has results) */}
+        {careerResults && (
         <ol className="cl-stagger mt-6 grid gap-3 sm:grid-cols-3" aria-label="Career journey">
           {steps.map((step, i) => {
             const { label, icon: Icon } = STEP_INFO[step.key];
@@ -158,6 +165,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
             );
           })}
         </ol>
+        )}
       </section>
 
       {/* Next step */}
@@ -319,24 +327,32 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
         </section>
       )}
 
-      {/* Quick access */}
+      {/* Tools: all four, each usable on its own */}
       <section aria-labelledby="quick-access-title">
-        <h2 id="quick-access-title" className="font-display text-base font-bold text-ink">Quick access</h2>
-        <ul className="cl-stagger mt-3 grid gap-4 md:grid-cols-3">
-          {FEATURES.map(({ tab, title, text, icon: Icon }) => (
+        <h2 id="quick-access-title" className="font-display text-base font-bold text-ink">Your tools</h2>
+        <p className="mt-0.5 text-sm text-ink-muted">Each tool works on its own. Start with any of them, or use them together.</p>
+        <ul className="cl-stagger mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {FEATURES.map(({ tab, title, text, action, icon: Icon }) => (
             <li key={tab}>
               <button
                 type="button"
                 onClick={() => onOpenFeature(tab)}
                 className="cl-card cl-card-interactive group flex h-full w-full flex-col items-start p-5 text-left"
+                data-tool={tab}
               >
                 <span className="cl-icon-tile flex h-10 w-10 items-center justify-center rounded-control">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="mt-4 font-display text-base font-bold text-ink">{title}</span>
                 <span className="mt-1 text-sm text-ink-muted">{text}</span>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-                  Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                {toolStatus[tab] && (
+                  <span className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-pill bg-lavender-soft px-2.5 py-0.5 text-xs font-semibold text-primary-deep">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{toolStatus[tab]}</span>
+                  </span>
+                )}
+                <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-primary">
+                  {action} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
               </button>
             </li>
@@ -347,7 +363,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
       {!careerResults && (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           <Circle className="h-3 w-3" aria-hidden="true" />
-          Your progress and results will appear here after you complete Career Finder.
+          Results you create are kept in this browser tab only. Your CV is never saved.
         </p>
       )}
     </div>

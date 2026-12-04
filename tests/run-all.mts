@@ -18,6 +18,7 @@ const SUITES = [
   "tests/server/gemini-quota.test.mts",          // Stage 5A: per-minute vs daily free-tier quota, shared error wording
   "tests/server/cv-fact-guard.test.mts",         // Stage 5A: deterministic fact guard (no invented facts, no raised responsibility)
   "tests/server/cv-improver.test.mts",           // Stage 5A: /api/cv-extract and /api/cv-improve
+  "tests/server/skill-gap-modes.test.mts",       // Career Finder vs independent skill gap: schema sent to Gemini, projects, 429 codes
   "tests/frontend/api-and-display.test.mts",     // D1: postJSON, score clamping, padding, render
   "tests/frontend/request-coordination.test.mts",// D2 + follow-up: dedupe, sessions, roadmap wait, failures
   "tests/frontend/cooldown.test.mts",            // D3: 15s cooldown after 503/429
@@ -30,7 +31,9 @@ const SUITES = [
   "tests/frontend/career-finder.test.mts",       // Phase 1 Career Finder structure, states, accessibility
   "tests/frontend/skill-gap.test.mts",           // Phase 1 Skill Gap Analyzer structure, states, accessibility
   "tests/frontend/roadmap.test.mts",             // Phase 1 Learning Roadmap stage status, structure, accessibility
+  "tests/frontend/tools.test.mts",               // Independent Skill Gap / Roadmap forms, prefills, persistence
   "tests/frontend/polish.test.mts",              // Phase 1 global polish: motion classes, reduced motion, consistency
+  "tests/frontend/no-prerequisites.test.mts",    // No tool says another must be completed first (rendered UI + every UI string)
   "tests/frontend/visual.test.mts",              // Phase 1 depth/atmosphere classes, tint contrast, a11y structure
   "tests/frontend/motion.test.mts",              // Phase 1 final motion polish and complete reduced-motion support
   "tests/frontend/cv-analyzer.test.mts",         // CV Analyzer Stage 4: upload rules, redaction, DOCX, request, shared cooldown, rendering

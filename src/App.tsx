@@ -7,6 +7,9 @@ import CareerFinder from "./components/CareerFinder";
 import SkillGapAnalyzer from "./components/SkillGapAnalyzer";
 import LearningRoadmap from "./components/LearningRoadmap";
 import CvWorkspace from "./features/cv/CvWorkspace";
+import DirectSkillGap from "./components/DirectSkillGap";
+import DirectRoadmap from "./components/DirectRoadmap";
+import { toolStatuses } from "./lib/dashboard";
 import type {
   ActiveTab,
   CareerFinderResponse,
@@ -23,6 +26,26 @@ import {
   type RequestOptions,
 } from "./lib/requests";
 import { clearSession, loadSession, saveSession } from "./lib/session";
+import { postJSON } from "./lib/api";
+import {
+  ROADMAP_DIRECT_KEY,
+  SKILL_GAP_DIRECT_KEY,
+  clearRoadmapTool,
+  clearSkillGapTool,
+  effectiveMode,
+  loadTools,
+  roadmapDraftFromCareer,
+  roadmapDraftFromSkillGap,
+  roadmapRequest,
+  saveTools,
+  skillGapDraftFromCareer,
+  skillGapRequest,
+  type DirectSkillGap as DirectSkillGapResult,
+  type ToolError,
+  type ToolMode,
+  type ToolsState,
+} from "./lib/tools";
+import type { RoadmapInput, SkillGapInput } from "./shared/toolInputs";
 
 /** URL hash of the application view; anything else shows the Landing Page. */
 const APP_HASH = "#/app";
@@ -77,6 +100,24 @@ export default function App() {
   );
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Skill Gap Analyzer and Learning Roadmap used on their own ("direct" mode):
+  // form drafts and results, kept separately from the Career Finder
+  // assessment (src/lib/tools.ts). With an assessment, the matches view opens
+  // first, exactly as before.
+  const [tools, setTools] = useState<ToolsState>(() => loadTools(Boolean(restored)));
+  const [toolErrors, setToolErrors] = useState<{ skillGap: ToolError | null; roadmap: ToolError | null }>({ skillGap: null, roadmap: null });
+  useEffect(() => saveTools(tools), [tools]);
+  // Skill text typed but not yet added as a tag: kept here (in memory only) so
+  // it survives switching pages, like the rest of each form.
+  const [pendingSkills, setPendingSkills] = useState({ skillGap: "", roadmap: "" });
+  // Element to focus once the page it belongs to has rendered.
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusTarget) return;
+    document.getElementById(focusTarget)?.focus();
+    setFocusTarget(null);
+  }, [focusTarget, activeTab]);
 
   // CV workspace (Analyze + Improve): mounted on first visit and then kept
   // mounted (hidden on other pages), so an uploaded CV, its results and
@@ -136,6 +177,8 @@ export default function App() {
         setCompletedStages({});
         setDraftProfile(null);
         setSearchFailure(null);
+        // A new assessment opens the tools on its matches, as before.
+        setTools((t) => ({ ...t, skillGapMode: "matches", roadmapMode: "matches" }));
       },
       onSearchFailed: (attemptedProfile, message, retryable) =>
         setSearchFailure({ profile: attemptedProfile, message, retryable }),
@@ -202,9 +245,9 @@ export default function App() {
   // is what the user is looking at.
   useEffect(() => {
     if (view !== "app" || !restored || !selectedCareer) return;
-    if (restored.activeTab === "skill-gap") {
+    if (restored.activeTab === "skill-gap" && tools.skillGapMode === "matches") {
       void requests.analyzeSkillGap(selectedCareer, NAVIGATION);
-    } else if (restored.activeTab === "roadmap") {
+    } else if (restored.activeTab === "roadmap" && tools.roadmapMode === "matches") {
       void requests.generateRoadmap(selectedCareer, NAVIGATION);
     }
   }, []);
@@ -231,6 +274,7 @@ export default function App() {
 
     setErrorMessage(null);
     setSelectedCareer(career);
+    setTools((t) => ({ ...t, skillGapMode: "matches" }));
     setActiveTab("skill-gap");
     void requests.analyzeSkillGap(career, options);
   };
@@ -243,23 +287,117 @@ export default function App() {
 
     setErrorMessage(null);
     setSelectedCareer(career);
+    setTools((t) => ({ ...t, roadmapMode: "matches" }));
     setActiveTab("roadmap");
     void requests.generateRoadmap(career, options);
   };
 
   // Tab switching is navigation: it auto-loads only results that were never
-  // attempted, and never re-sends a request that just failed (F3).
+  // attempted, and never re-sends a request that just failed (F3). A tool
+  // showing its own form (direct mode) never loads anything by itself.
   const handleTabChange = (tab: ActiveTab) => {
     setErrorMessage(null);
     setActiveTab(tab);
 
     if (!selectedCareer) return;
-    if (tab === "skill-gap") {
+    if (tab === "skill-gap" && tools.skillGapMode === "matches") {
       void requests.analyzeSkillGap(selectedCareer, NAVIGATION);
-    } else if (tab === "roadmap") {
+    } else if (tab === "roadmap" && tools.roadmapMode === "matches") {
       void requests.generateRoadmap(selectedCareer, NAVIGATION);
     }
   };
+
+  // ----- Direct mode (each tool on its own) -----
+  const hasAssessment = Boolean(profile && careerResults);
+  const skillGapMode = effectiveMode(tools.skillGapMode, hasAssessment);
+  const roadmapMode = effectiveMode(tools.roadmapMode, hasAssessment);
+
+  /** Switching views is navigation (same rules as switching tabs). */
+  const handleSkillGapMode = (mode: ToolMode) => {
+    setErrorMessage(null);
+    setTools((t) => ({ ...t, skillGapMode: mode }));
+    if (mode === "matches" && selectedCareer) void requests.analyzeSkillGap(selectedCareer, NAVIGATION);
+  };
+  const handleRoadmapMode = (mode: ToolMode) => {
+    setErrorMessage(null);
+    setTools((t) => ({ ...t, roadmapMode: mode }));
+    if (mode === "matches" && selectedCareer) void requests.generateRoadmap(selectedCareer, NAVIGATION);
+  };
+
+  // Sent through the shared coordinator: global cooldown, one request at a
+  // time per tool, and a 429/503 starts the same cooldown as everywhere else.
+  const runDirectSkillGap = (input: SkillGapInput) => {
+    setErrorMessage(null);
+    setToolErrors((e) => ({ ...e, skillGap: null }));
+    const pending = requests.runShared<SkillGapAnalysis>(SKILL_GAP_DIRECT_KEY, () =>
+      postJSON<SkillGapAnalysis>("/api/skill-gap", skillGapRequest(input), "Failed to analyze your skill gap."));
+    if (!pending) return; // cooldown: the button already shows the countdown
+    void pending.then((result) => {
+      if (result.ok) setTools((t) => ({ ...t, skillGap: { input, result: result.data } }));
+      else setToolErrors((e) => ({ ...e, skillGap: { message: result.message, daily: result.code === "daily_quota" } }));
+    });
+  };
+
+  const runDirectRoadmap = (input: RoadmapInput, skillGap: SkillGapAnalysis | null) => {
+    setErrorMessage(null);
+    setToolErrors((e) => ({ ...e, roadmap: null }));
+    const pending = requests.runShared<LearningRoadmapData>(ROADMAP_DIRECT_KEY, () =>
+      postJSON<LearningRoadmapData>("/api/roadmap", roadmapRequest(input, skillGap), "Failed to generate your learning roadmap."));
+    if (!pending) return;
+    void pending.then((result) => {
+      if (result.ok) {
+        setTools((t) => ({
+          ...t,
+          roadmap: { input, result: result.data, basedOnSkillGap: skillGap?.careerTitle || null, completed: {} },
+        }));
+      } else {
+        setToolErrors((e) => ({ ...e, roadmap: { message: result.message, daily: result.code === "daily_quota" } }));
+      }
+    });
+  };
+
+  // Skill gap analyses the roadmap form can reuse: the direct one, and those
+  // already made for the Career Finder matches.
+  const reusableSkillGaps: Array<{ key: string; label: string; gap: SkillGapAnalysis; input: SkillGapInput | null }> = [
+    ...(tools.skillGap
+      ? [{ key: "direct", label: tools.skillGap.input.targetRole, gap: tools.skillGap.result, input: tools.skillGap.input }]
+      : []),
+    ...(careerResults?.careers ?? [])
+      .filter((c) => skillGapsByCareer[c.title])
+      .map((c) => ({ key: `match:${c.title}`, label: c.title, gap: skillGapsByCareer[c.title], input: null })),
+  ];
+
+  const planRoadmapFromSkillGap = (saved: DirectSkillGapResult) => {
+    setErrorMessage(null);
+    setToolErrors((e) => ({ ...e, roadmap: null }));
+    setTools((t) => ({ ...t, roadmapMode: "direct", roadmapDraft: roadmapDraftFromSkillGap(saved.result, saved.input, t.roadmapDraft) }));
+    setActiveTab("roadmap");
+    window.scrollTo({ top: 0 });
+    // The button that was clicked is gone: move focus to the form it opened.
+    setFocusTarget("rm-form-title");
+  };
+
+  // Clearing one tool removes its form, result and pasted text; saveTools then
+  // rewrites the session entry without them. Career Finder data is untouched.
+  const clearDirectSkillGap = () => {
+    setToolErrors((e) => ({ ...e, skillGap: null }));
+    setPendingSkills((p) => ({ ...p, skillGap: "" }));
+    setTools(clearSkillGapTool);
+  };
+  const clearDirectRoadmap = () => {
+    setToolErrors((e) => ({ ...e, roadmap: null }));
+    setPendingSkills((p) => ({ ...p, roadmap: "" }));
+    setTools(clearRoadmapTool);
+  };
+
+  const toggleDirectStage = (stageNumber: number) =>
+    setTools((t) => {
+      if (!t.roadmap) return t;
+      const completed = { ...t.roadmap.completed };
+      if (completed[stageNumber]) delete completed[stageNumber];
+      else completed[stageNumber] = true;
+      return { ...t, roadmap: { ...t.roadmap, completed } };
+    });
 
   // Opens the application from the Landing Page, through the existing tab
   // navigation (so cached results, F3 failure rules and F4 cooldown apply).
@@ -345,6 +483,14 @@ export default function App() {
       ? "CV Workspace"
       : "Learning Roadmap";
 
+  // Under the page title: what the open tool is about.
+  const pageSubtitle =
+    activeTab === "skill-gap"
+      ? skillGapMode === "matches" ? selectedCareer?.title : tools.skillGap?.input.targetRole
+      : activeTab === "roadmap"
+      ? roadmapMode === "matches" ? selectedCareer?.title : tools.roadmap?.input.goal
+      : undefined;
+
   if (view === "landing") {
     // Get Started: start at Career Finder, or continue where the user left off
     // if an assessment already exists.
@@ -373,8 +519,8 @@ export default function App() {
         profile={profile}
         hasCareers={Boolean(careerResults)}
         selectedCareer={selectedCareer}
-        hasSkillGap={Boolean(currentSkillGap)}
-        hasRoadmap={Boolean(currentRoadmap)}
+        hasSkillGap={Boolean(currentSkillGap || tools.skillGap)}
+        hasRoadmap={Boolean(currentRoadmap || tools.roadmap)}
         onReset={handleReset}
       />
 
@@ -385,9 +531,7 @@ export default function App() {
             <p id="app-page-title" className="font-display text-lg font-bold text-ink">
               {sectionLabel}
             </p>
-            {selectedCareer && (activeTab === "skill-gap" || activeTab === "roadmap") && (
-              <p className="truncate text-xs text-ink-muted">{selectedCareer.title}</p>
-            )}
+            {pageSubtitle && <p className="truncate text-xs text-ink-muted">{pageSubtitle}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <button
@@ -455,6 +599,11 @@ export default function App() {
               onOpenFeature={handleTabChange}
               onSkillGap={(career) => handleAnalyzeSkillGap(career, DELIBERATE)}
               onRoadmap={(career) => handleGenerateRoadmap(career, DELIBERATE)}
+              toolStatus={toolStatuses(
+                { careerResults, selectedCareer, skillGapsByCareer, roadmapsByCareer, completedStages },
+                { skillGap: tools.skillGap?.result ?? null, roadmap: tools.roadmap },
+                { skillGap: skillGapMode, roadmap: roadmapMode },
+              )}
             />
           )}
 
@@ -502,6 +651,27 @@ export default function App() {
                 }
               }}
               onGoToFinder={() => setActiveTab("finder")}
+              mode={skillGapMode}
+              onModeChange={handleSkillGapMode}
+              directPanel={
+                <DirectSkillGap
+                  draft={tools.skillGapDraft}
+                  onDraftChange={(skillGapDraft) => setTools((t) => ({ ...t, skillGapDraft }))}
+                  saved={tools.skillGap}
+                  isLoading={requests.isSharedPending(SKILL_GAP_DIRECT_KEY)}
+                  error={toolErrors.skillGap}
+                  cooldownSeconds={cooldownSeconds}
+                  onSubmit={runDirectSkillGap}
+                  pendingSkill={pendingSkills.skillGap}
+                  onPendingSkillChange={(skillGap) => setPendingSkills((p) => ({ ...p, skillGap }))}
+                  onClear={clearDirectSkillGap}
+                  careers={careerResults?.careers ?? []}
+                  onUseCareer={(career) =>
+                    setTools((t) => ({ ...t, skillGapDraft: skillGapDraftFromCareer(career, profile, t.skillGapDraft) }))
+                  }
+                  onPlanRoadmap={planRoadmapFromSkillGap}
+                />
+              }
             />
           )}
 
@@ -522,7 +692,32 @@ export default function App() {
                   refresh ? DELIBERATE_REFRESH : NAVIGATION
                 )
               }
-              onGoToFinder={() => setActiveTab("finder")}
+              mode={roadmapMode}
+              onModeChange={handleRoadmapMode}
+              directPanel={
+                <DirectRoadmap
+                  draft={tools.roadmapDraft}
+                  onDraftChange={(roadmapDraft) => setTools((t) => ({ ...t, roadmapDraft }))}
+                  saved={tools.roadmap}
+                  isLoading={requests.isSharedPending(ROADMAP_DIRECT_KEY)}
+                  error={toolErrors.roadmap}
+                  cooldownSeconds={cooldownSeconds}
+                  onSubmit={runDirectRoadmap}
+                  pendingSkill={pendingSkills.roadmap}
+                  onPendingSkillChange={(roadmap) => setPendingSkills((p) => ({ ...p, roadmap }))}
+                  onClear={clearDirectRoadmap}
+                  onToggleStage={toggleDirectStage}
+                  careers={careerResults?.careers ?? []}
+                  onUseCareer={(career) =>
+                    setTools((t) => ({ ...t, roadmapDraft: roadmapDraftFromCareer(career, profile, t.roadmapDraft) }))
+                  }
+                  skillGaps={reusableSkillGaps.map(({ key, label }) => ({ key, label }))}
+                  onUseSkillGap={(key) => {
+                    const found = reusableSkillGaps.find((g) => g.key === key);
+                    if (found) setTools((t) => ({ ...t, roadmapDraft: roadmapDraftFromSkillGap(found.gap, found.input, t.roadmapDraft) }));
+                  }}
+                />
+              }
             />
           )}
           {(cvOpened || activeTab === "cv") && (

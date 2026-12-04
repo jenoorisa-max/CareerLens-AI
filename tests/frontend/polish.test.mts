@@ -11,7 +11,8 @@ const check = (l: string, ok: boolean, d?: unknown) => { ok ? pass++ : fail++; c
 const css = read("src/index.css");
 const reduce = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
 const pages = ["LandingPage", "DashboardOverview", "CareerFinder", "SkillGapAnalyzer", "LearningRoadmap", "SidebarNav"];
-const src = Object.fromEntries(pages.map((p) => [p, read(`src/components/${p}.tsx`)]));
+// SkillGapAnalyzer / LearningRoadmap results markup lives in SkillGapResults.tsx / RoadmapResults.tsx (shared with the independent forms).
+const src = Object.fromEntries(pages.map((p) => [p, read(`src/components/${p}.tsx`) + (p === "SkillGapAnalyzer" ? read("src/components/SkillGapResults.tsx") : p === "LearningRoadmap" ? read("src/components/RoadmapResults.tsx") : "")]));
 const app = read("src/App.tsx");
 
 console.log("--- shared motion classes");

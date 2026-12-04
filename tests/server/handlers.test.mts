@@ -78,5 +78,32 @@ check("api/careers: missing body -> 400", m.out.status === 400, m.out);
 m = mockRes(); await roadmapFn({ method: "POST", body: { profile, career } }, m.res);
 check("api/roadmap: valid -> reaches Gemini step", m.out.status === 500 && m.out.body.error.includes(NOT_CONFIGURED), m.out);
 
+// Independent tools ("direct" mode on the existing endpoints)
+{
+  const { buildDirectSkillGapPrompt, buildDirectRoadmapPrompt } = await import(`${root}/src/server/prompts.ts`);
+  const { withSanitizedProjects } = await import(`${root}/src/server/validation.ts`);
+  const { EXPERIENCE_LEVELS } = await import(`${root}/src/shared/toolInputs.ts`);
+  const details = { targetRole: "UX Designer", currentSkills: ["Figma", " "], experienceLevel: EXPERIENCE_LEVELS[0], background: "", jobDescription: "Must know prototyping." };
+  const rmDetails = { goal: "Learn SQL", currentLevel: EXPERIENCE_LEVELS[1], skills: [], learningStyle: "Hands-on projects", weeklyTime: "Not sure yet", timeline: "No fixed deadline", context: "" };
+  await expect("skill-gap direct: valid (no profile/career) reaches Gemini step", handleSkillGap({ mode: "direct", details }), 500, NOT_CONFIGURED);
+  await expect("skill-gap direct: no target role -> 400", handleSkillGap({ mode: "direct", details: { ...details, targetRole: "" } }), 400, "role you are aiming for");
+  await expect("skill-gap direct: no skills -> 400", handleSkillGap({ mode: "direct", details: { ...details, currentSkills: [] } }), 400, "at least one current skill");
+  await expect("skill-gap direct: bad level -> 400", handleSkillGap({ mode: "direct", details: { ...details, experienceLevel: "x" } }), 400, "experience level");
+  await expect("skill-gap direct: missing details -> 400", handleSkillGap({ mode: "direct" }), 400, "role you are aiming for");
+  await expect("skill-gap direct: job description too long -> 400", handleSkillGap({ mode: "direct", details: { ...details, jobDescription: "a".repeat(5001) } }), 400, "5,000 characters");
+  await expect("roadmap direct: valid, no skill gap, reaches Gemini step", handleRoadmap({ mode: "direct", details: rmDetails }), 500, NOT_CONFIGURED);
+  await expect("roadmap direct: with a skill gap reaches Gemini step", handleRoadmap({ mode: "direct", details: rmDetails, skillGap: { readinessScore: 40 } }), 500, NOT_CONFIGURED);
+  await expect("roadmap direct: no goal -> 400", handleRoadmap({ mode: "direct", details: { ...rmDetails, goal: " " } }), 400, "learning goal");
+  await expect("roadmap direct: no level -> 400", handleRoadmap({ mode: "direct", details: { ...rmDetails, currentLevel: "" } }), 400, "current level");
+  await expect("original body shape unchanged: no mode still requires profile + career", handleSkillGap({ details }), 400, "selected career are required");
+  const sgPrompt = buildDirectSkillGapPrompt({ ...details, currentSkills: ["Figma"] });
+  check("direct skill gap prompt: target role, skills, job description block, practice projects", sgPrompt.includes("UX Designer") && sgPrompt.includes("Figma") && sgPrompt.includes("Must know prototyping.") && /project/i.test(sgPrompt) && sgPrompt.includes("Skill Gap Analysis"), sgPrompt.slice(0, 300));
+  const rmPrompt = buildDirectRoadmapPrompt(rmDetails, gap);
+  check("direct roadmap prompt: goal, preferences, 4 stages, optional skill gap context", rmPrompt.includes("Learn SQL") && rmPrompt.includes("Hands-on projects") && rmPrompt.includes("Learning Roadmap") && /Stats/.test(rmPrompt) && !buildDirectRoadmapPrompt(rmDetails, null).includes("Stats"), rmPrompt.slice(0, 300));
+  const cleaned: any = withSanitizedProjects({ ...gap, suggestedProjects: [{ title: "P", description: "d".repeat(900), skillsPracticed: ["a", 5] }, { title: "" }, "x", ...Array(6).fill({ title: "Q", description: "d", skillsPracticed: [] })] } as any);
+  check("practice projects sanitized (max 4, fields truncated, bad items dropped)", cleaned.suggestedProjects.length === 4 && cleaned.suggestedProjects[0].description.length <= 600 && cleaned.suggestedProjects[0].skillsPracticed.join() === "a", cleaned.suggestedProjects);
+  check("malformed practice projects removed entirely", !("suggestedProjects" in (withSanitizedProjects({ ...gap, suggestedProjects: "nope" } as any) as any)), null);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

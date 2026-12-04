@@ -33,6 +33,25 @@ check("progress ignores other careers' stages and non-existent stages",
   D.roadmapProgress("Career 1", roadmap, { "Career 1::1": true, "Career 1::99": true, "Career 2::2": true }).completed === 1, null);
 const done = { ...withRoadmap, completedStages: { "Career 1::1": true, "Career 1::2": true, "Career 1::3": true, "Career 1::4": true } };
 check("all stages done -> roadmap complete", D.getNextStep(done).kind === "roadmap-complete" && D.roadmapProgress("Career 1", roadmap, done.completedStages).nextStageTitle === null, null);
+{
+  const MATCHES = { skillGap: "matches", roadmap: "matches" }, DIRECT = { skillGap: "direct", roadmap: "direct" };
+  const none = D.toolStatuses(base, { skillGap: null, roadmap: null }, DIRECT);
+  check("toolStatuses: nothing done -> no status lines", Object.keys(none).length === 0, none);
+  const fromMatches = D.toolStatuses(withRoadmap, { skillGap: null, roadmap: null }, MATCHES);
+  check("toolStatuses: from Career Finder results (matches, readiness, roadmap progress)",
+    fromMatches.finder === "3 career matches ready" && fromMatches["skill-gap"] === "62% ready for Career 1" && fromMatches.roadmap === "1/4 stages done · Career 1", fromMatches);
+  const directGap = { ...gap, careerTitle: "UX Designer", readinessScore: 40 };
+  const directResults = { skillGap: directGap, roadmap: { result: { ...roadmap, careerTitle: "Learn SQL" }, completed: { 1: true, 2: true, 9: true } } };
+  const fromDirect = D.toolStatuses(base, directResults, DIRECT);
+  check("toolStatuses: direct results work without Career Finder (unknown stages ignored)",
+    fromDirect.finder === undefined && fromDirect["skill-gap"] === "40% ready for UX Designer" && fromDirect.roadmap === "2/4 stages done · Learn SQL", fromDirect);
+  const both = (views: object) => D.toolStatuses(withRoadmap, directResults, views);
+  check("both kinds of result: each card follows the view its tool page opens on (matches view -> Career 1, own form -> own result)",
+    both(MATCHES)["skill-gap"] === "62% ready for Career 1" && both(MATCHES).roadmap === "1/4 stages done · Career 1" &&
+    both(DIRECT)["skill-gap"] === "40% ready for UX Designer" && both(DIRECT).roadmap === "2/4 stages done · Learn SQL", { m: both(MATCHES), d: both(DIRECT) });
+  check("a view with no result yet falls back to the other real result (never hides one)",
+    D.toolStatuses(withCareers, directResults, MATCHES)["skill-gap"] === "40% ready for UX Designer" && D.toolStatuses(withRoadmap, { skillGap: null, roadmap: null }, DIRECT).roadmap === "1/4 stages done · Career 1", null);
+}
 check("journey steps reflect real data", JSON.stringify(D.journeySteps(withGap).map((s: any) => s.done)) === "[true,true,false]", D.journeySteps(withGap));
 
 console.log("--- rendered overview (only real data)");
@@ -45,9 +64,20 @@ const html = (state: object, extra: object = {}) => renderToStaticMarkup(React.c
 const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
 const empty = strip(html(base));
-check("empty state: welcome, three journey steps, 'Start with Career Finder', quick access to all 3 features",
-  empty.includes("Welcome to CareerLens AI") && ["Discover careers", "Identify skill gaps", "Follow your roadmap"].every((s) => empty.includes(s)) &&
-  empty.includes("Start with Career Finder") && ["Career Finder", "Skill Gap Analyzer", "Learning Roadmap"].every((s) => empty.includes(s)), empty);
+check("empty state: welcome, Career Finder only suggested, all 4 tools offered",
+  empty.includes("Welcome to CareerLens AI") && empty.includes("Not sure where to start? Try Career Finder") &&
+  ["Career Finder", "Skill Gap Analyzer", "Learning Roadmap", "CV Workspace"].every((s) => empty.includes(s)), empty);
+check("empty state: no journey stepper and no prerequisite or locked wording",
+  !html(base).includes('aria-label="Career journey"') && !/complete career finder first|start with career finder|locked|requires career finder/i.test(empty), null);
+{
+  const raw = html(base);
+  const cards = [...raw.matchAll(/data-tool="([a-z-]+)"/g)].map((m) => m[1]);
+  check("4 tool cards (finder, skill-gap, roadmap, cv) in a responsive grid, none disabled",
+    cards.join() === "finder,skill-gap,roadmap,cv" && raw.includes("sm:grid-cols-2 xl:grid-cols-4") && !/data-tool="[^"]*"[^>]*disabled|disabled=""[^>]*data-tool/.test(raw), cards);
+  check("each tool card has its own action label", ["Find careers", "Analyze skills", "Plan learning", "Open CV tools"].every((a) => empty.includes(a)), null);
+  const status = strip(html(base, { toolStatus: { "skill-gap": "62% ready for Data Analyst", roadmap: "1/4 stages done · Data Analyst" } }));
+  check("tool cards show the status lines they are given (from real results only)", status.includes("62% ready for Data Analyst") && status.includes("1/4 stages done · Data Analyst") && !status.includes("career matches ready"), null);
+}
 check("empty state shows NO numbers, scores or progress (nothing invented)", !/\d+\s*%|\d+\/\d+|readiness|Your career matches/i.test(empty), empty.match(/\d+\s*%|\d+\/\d+/)?.[0]);
 check("empty state has no progressbar", !html(base).includes('role="progressbar"'), null);
 

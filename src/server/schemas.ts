@@ -151,6 +151,39 @@ export const skillGapSchema: Schema = {
   ],
 };
 
+/**
+ * Skill Gap Analyzer used on its own ("direct" mode): the same analysis plus
+ * 2-3 practice projects. The Career Finder skill gap keeps skillGapSchema
+ * above, unchanged, so that flow is never asked for projects.
+ */
+export const directSkillGapSchema: Schema = {
+  ...skillGapSchema,
+  properties: {
+    ...skillGapSchema.properties,
+    suggestedProjects: {
+      type: Type.ARRAY,
+      description: "2-3 practical, beginner-appropriate projects that build the top priority skills.",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          description: {
+            type: Type.STRING,
+            description: "What to build or do, in 1-2 sentences",
+          },
+          skillsPracticed: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: "The missing or priority skills this project develops",
+          },
+        },
+        required: ["title", "description", "skillsPracticed"],
+      },
+    },
+  },
+  required: [...(skillGapSchema.required ?? []), "suggestedProjects"],
+};
+
 export const roadmapSchema: Schema = {
   type: Type.OBJECT,
   properties: {

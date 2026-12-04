@@ -14,6 +14,7 @@ import type {
   CareerRecommendation,
   MissingSkillItem,
   SkillGapAnalysis,
+  SuggestedProject,
 } from "../types/career.ts";
 
 type UnknownRecord = Record<string, unknown>;
@@ -141,4 +142,25 @@ export function sanitizeSkillGap(input: unknown): SkillGapAnalysis | null {
       }))
       .filter((item) => item.skill),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Practice projects in a skill gap result (optional, AI output): sanitize
+// ---------------------------------------------------------------------------
+
+/**
+ * Keeps only well-formed practice projects (at most 4, trimmed). A missing or
+ * malformed list is dropped instead of failing the whole analysis.
+ */
+export function withSanitizedProjects<T extends SkillGapAnalysis>(data: T): T {
+  const projects: SuggestedProject[] = objectList((data as { suggestedProjects?: unknown }).suggestedProjects, 20)
+    .map((p) => ({
+      title: truncate(p.title, 150),
+      description: truncate(p.description, 600),
+      skillsPracticed: truncatedList(p.skillsPracticed, 8, 100),
+    }))
+    .filter((p) => p.title)
+    .slice(0, 4);
+  const { suggestedProjects: _ignored, ...rest } = data as T & { suggestedProjects?: unknown };
+  return (projects.length ? { ...rest, suggestedProjects: projects } : rest) as T;
 }

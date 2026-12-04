@@ -8,7 +8,8 @@ const check = (l: string, ok: boolean, d?: unknown) => { ok ? pass++ : fail++; c
 const css = read("src/index.css").replace(/\r\n/g, "\n");
 const reduce = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
 const landing = read("src/components/LandingPage.tsx");
-const src = Object.fromEntries(["DashboardOverview", "CareerFinder", "SkillGapAnalyzer", "LearningRoadmap", "SidebarNav"].map((p) => [p, read(`src/components/${p}.tsx`)]));
+// SkillGapAnalyzer / LearningRoadmap results markup lives in SkillGapResults.tsx / RoadmapResults.tsx (shared with the independent forms).
+const src = Object.fromEntries(["DashboardOverview", "CareerFinder", "SkillGapAnalyzer", "LearningRoadmap", "SidebarNav"].map((p) => [p, read(`src/components/${p}.tsx`) + (p === "SkillGapAnalyzer" ? read("src/components/SkillGapResults.tsx") : p === "LearningRoadmap" ? read("src/components/RoadmapResults.tsx") : "")]));
 
 console.log("--- entrance and reveal");
 check("entrance keyframes use the independent `translate` property (hover `transform` lifts still work)",

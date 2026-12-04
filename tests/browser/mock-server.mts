@@ -101,6 +101,37 @@ globalThis.fetch = (async (url: any, init?: any) => {
   }
   const GAP = { careerTitle: "Mock Career 1", readinessScore: 60, readinessSummary: "Mock readiness.", skillsYouHave: [{ skill: "SQL", howItTransfers: "h" }],
     missingSkills: [{ skill: "Statistics", importance: "Essential", whyItMatters: "w" }], priorities: [{ rank: 1, skill: "Statistics", timeframe: "2 weeks", reason: "r", actionTip: "a" }] };
+  // Independent tools ("direct" mode): the result echoes the role or goal the
+  // user typed, and the skill gap includes practice projects. The Career
+  // Finder flow above keeps its exact previous responses.
+  const direct = promptText();
+  const role = direct.match(/someone who wants to work as: "([^"]*)"/)?.[1];
+  const goalText = direct.match(/Learning Roadmap for this goal: "([^"]*)"/)?.[1];
+  // Markers in a typed role or goal pick a failure (direct mode only):
+  // MOCK_503 -> busy model (503); MOCK_DAILY -> free daily quota used up (429).
+  const marker = `${role ?? ""} ${goalText ?? ""}`;
+  if (marker.includes("MOCK_503")) {
+    console.log("[mock] direct -> 503");
+    return json({ error: { code: 503, message: "The model is overloaded", status: "UNAVAILABLE" } }, 503);
+  }
+  if (marker.includes("MOCK_DAILY")) {
+    console.log("[mock] direct -> 429 (daily)");
+    return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota.", details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+      violations: [{ quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests", quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } }, 429);
+  }
+  if (role !== undefined && body.includes("Skill Gap Analysis")) {
+    console.log("[mock] skill-gap (direct) -> 200");
+    return reply({ ...GAP, careerTitle: role, suggestedProjects: [
+      { title: "Mock practice project", description: "Build a small portfolio piece.", skillsPracticed: ["Statistics"] },
+      { title: "Second mock project", description: "Write up what you learned.", skillsPracticed: ["SQL", "Writing"] },
+    ] });
+  }
+  const goal = direct.match(/Learning Roadmap for this goal: "([^"]*)"/)?.[1];
+  if (goal !== undefined) {
+    const withGap = direct.includes("Skill Gap Context");
+    console.log(`[mock] roadmap (direct${withGap ? ", with skill gap" : ""}) -> 200`);
+    return reply({ ...ROADMAP, careerTitle: goal, overview: withGap ? "Overview built on your skill gap analysis." : "Overview" });
+  }
   const data = body.includes("Skill Gap Analysis") ? GAP : body.includes("Learning Roadmap") ? ROADMAP : CAREERS;
   console.log(`[mock] ${data === GAP ? "skill-gap" : data === ROADMAP ? "roadmap" : "careers"} -> 200`);
   return json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(data) }] }, finishReason: "STOP" }] });

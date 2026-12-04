@@ -43,7 +43,17 @@ check("counts are plain list lengths", JSON.stringify(gapCounts(analysis as any)
 
 console.log("--- empty and header");
 const none = render({ profile: null, careers: [], selectedCareer: null });
-check("no assessment: 'Complete Career Finder First' with Go to Career Finder", text(none).includes("Complete Career Finder First") && text(none).includes("Go to Career Finder"), null);
+check("no assessment: tool opens (h1 + intro), no prerequisite message, no mode switch",
+  text(none).includes("Skills Readiness & Gap Breakdown") && !/Complete Career Finder First|Go to Career Finder/.test(text(none)) && !none.includes("Start from"), text(none));
+const panel = React.createElement("div", { id: "direct-panel-marker" });
+const noneWithPanel = render({ profile: null, careers: [], selectedCareer: null, directPanel: panel });
+check("no assessment: renders the tool's own form panel", noneWithPanel.includes('id="direct-panel-marker"'), null);
+const directMode = render({ directPanel: panel, mode: "direct", onModeChange: noop });
+check("with an assessment, direct mode: own form + 'Start from' switch with 'Your own details' pressed",
+  directMode.includes('id="direct-panel-marker"') && text(directMode).includes("Start from") && /aria-pressed="true"[^>]*>.*?Your own details/.test(directMode) && !text(directMode).includes("Re-analyze"), null);
+const matchesMode = render({ directPanel: panel, mode: "matches", onModeChange: noop });
+check("with an assessment, matches mode: career switcher unchanged, panel hidden, switch offered",
+  !matchesMode.includes('id="direct-panel-marker"') && matchesMode.includes("Re-analyze") && /aria-pressed="true"[^>]*>.*?Career Finder matches/.test(matchesMode), null);
 const head = render();
 check("one h1 'Skills Readiness & Gap Breakdown'", (head.match(/<h1\b/g) ?? []).length === 1 && text(head).includes("Skills Readiness & Gap Breakdown"), null);
 check("career switcher: labelled group, one button per career, selected marked aria-pressed",
@@ -82,7 +92,7 @@ check("empty lists: starting-fresh message and 'No missing skills were returned'
 check("no invented numbers: no score/progressbar without an analysis", !/role="progressbar"/.test(head) && !/\d+%/.test(text(head)), null);
 
 console.log("--- design system");
-const src = readFileSync(new URL("../../src/components/SkillGapAnalyzer.tsx", import.meta.url), "utf8");
+const src = ["SkillGapAnalyzer.tsx", "SkillGapResults.tsx", "DirectSkillGap.tsx"].map((f) => readFileSync(new URL(`../../src/components/${f}`, import.meta.url), "utf8")).join("\n");
 check("uses design-system classes (cl-card, cl-btn, cl-eyebrow)", ["cl-card", "cl-btn-primary", "cl-btn-secondary", "cl-eyebrow"].every((c) => src.includes(c)), null);
 check("no legacy palette colours left", !/#5B21B6|#4C1D95|#E8E1F8|#F3EEFF|#FAF8FF|#18132A|#EFEAF9|#DDD3F6|slate-/i.test(src), src.match(/#5B21B6|#4C1D95|#E8E1F8|#F3EEFF|#FAF8FF|#18132A|#EFEAF9|#DDD3F6|slate-\d+/gi));
 

@@ -45,6 +45,13 @@ export interface PriorityStep {
   actionTip: string;
 }
 
+/** A practical project for building the priority skills. */
+export interface SuggestedProject {
+  title: string;
+  description: string;
+  skillsPracticed: string[];
+}
+
 export interface SkillGapAnalysis {
   careerTitle: string;
   readinessScore: number;
@@ -52,6 +59,8 @@ export interface SkillGapAnalysis {
   skillsYouHave: ExistingSkillItem[];
   missingSkills: MissingSkillItem[];
   priorities: PriorityStep[];
+  /** Optional (older results and saved sessions may not have it). */
+  suggestedProjects?: SuggestedProject[];
 }
 
 export interface RoadmapResource {

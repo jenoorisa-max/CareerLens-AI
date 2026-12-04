@@ -2,11 +2,14 @@
 
 **Discover Your Career. Build Your Future.**
 
-CareerLens AI is an AI-powered career guidance web app for students. A student
-enters their education, skills, interests and goals; Google Gemini then
-recommends career paths, analyses the student's skill gap for a chosen career,
-and builds a step-by-step learning roadmap. The **CV Workspace** scores a
-student's CV and helps them improve its wording honestly, then export it as a PDF.
+CareerLens AI is an AI-powered career guidance web app for students, built from
+**four tools that each work on their own**: **Career Finder** recommends career
+paths from a student's education, skills, interests and goals; the **Skill Gap
+Analyzer** compares the student's skills with any target role; the **Learning
+Roadmap** builds a step-by-step plan for any goal; and the **CV Workspace** scores
+a student's CV, helps them improve its wording honestly, and exports it as a PDF.
+No tool has to be used first. The tools can also share results (see
+[Optional connections between tools](#optional-connections-between-tools)).
 
 > [!WARNING]
 > **Production is updated only through an explicitly approved merge to `main`.**
@@ -19,6 +22,7 @@ student's CV and helps them improve its wording honestly, then export it as a PD
 ## Contents
 
 - [Features](#features)
+- [Optional connections between tools](#optional-connections-between-tools)
 - [Technology stack](#technology-stack)
 - [Architecture](#architecture)
 - [Local setup](#local-setup)
@@ -40,8 +44,8 @@ student's CV and helps them improve its wording honestly, then export it as a PD
 | Feature | What it does |
 |---|---|
 | **Career Finder** | Takes the student's profile and returns **3 tailored career paths** with a match score, explanation, day-to-day work, core skills and growth outlook. Includes a sample profile for quick demos. |
-| **Skill Gap Analyzer** | For a selected career: readiness score, skills the student already has, missing skills (Essential / Important / Helpful) and a prioritised learning sequence. |
-| **Learning Roadmap** | A 4-stage roadmap (topics, tools, beginner resources and a hands-on project per stage). Uses the skill-gap result as context when available. Stages can be ticked off; the plan can be printed. |
+| **Skill Gap Analyzer** | Works on its own: the student enters a **target role**, **current skills**, **experience level** and, optionally, their education/background and a pasted **job description**. Result: readiness score, skills they already have, missing skills (Essential / Important / Helpful), a prioritised learning sequence and **2–3 practice projects** that build the top priorities. With Career Finder results, the student can instead view the analysis for one of their 3 matches (this view has no practice projects, exactly as before). |
+| **Learning Roadmap** | Works on its own: the student enters a **goal**, **current level**, optional existing skills, **learning preference**, **weekly time**, **timeline** and optional context. Result: a 4-stage plan with topics, tools, beginner resources, a hands-on project and a milestone per stage. Stages can be ticked off; the plan can be printed. With Career Finder results, the student can instead view the roadmap for one of their matches. |
 | **CV Workspace** | One page with two tabs that share a single upload. **Analyze:** overall and category scores, an estimated ATS check, weak descriptions, concrete improvements and an optional job-description match. **Improve:** better wording for descriptions, bullet points and the summary, never adding facts; the student approves every change, can compare before and after, and exports a PDF. See [CV Workspace](#cv-workspace). |
 
 Reliability features built into the app:
@@ -51,6 +55,29 @@ Reliability features built into the app:
 - A short, global **15-second cooldown** after the AI service reports it is busy (HTTP 503) or over quota (HTTP 429).
 - The current assessment and roadmap progress **survive a page refresh** (per browser tab).
 - Form inputs enforce the same limits as the server.
+
+The **Dashboard** shows all four tools as cards; none is locked. A card shows a
+short status line only when that tool has a real result (for example
+"60% ready for UX Designer"). Each tool's own form has a **Clear form and
+results** button that removes its details (including a pasted job description)
+and its result from the browser tab. **New Assessment** (Career Finder) does not
+clear the other tools' own forms.
+
+---
+
+## Optional connections between tools
+
+Every connection only **fills in a form**. The student reviews and edits the
+details, and nothing is sent to Gemini until they press the tool's own button.
+
+| From | To | What is filled in |
+|---|---|---|
+| Career Finder match | Skill Gap Analyzer | Target role = the career; current skills and background from the profile. |
+| Career Finder match | Learning Roadmap | Goal = the career; skills from the profile; the background is **added** to the student's own context (never replaces it). |
+| Skill gap result (own form or a Career Finder match) | Learning Roadmap | Goal, level and skills already in place; the analysis is attached as context. "Don't use it" detaches it, and typing a different goal detaches it automatically. |
+
+When a form is changed after a result was generated, the result stays visible
+but is labelled as the **previous** result for its original details.
 
 ---
 
@@ -181,8 +208,9 @@ Never commit a real API key.
 - Free-tier quotas apply **per Google Cloud project** (check your current limits at
   `https://aistudio.google.com/rate-limit`). Each full student journey uses roughly
   7 requests (1 career search + up to 3 skill gaps + up to 3 roadmaps), more if
-  requests are retried. A full CV Workspace run uses **3** requests (analyze, read,
-  improve), up to about 9 if requests are retried.
+  requests are retried. Each run of the independent Skill Gap Analyzer or Learning
+  Roadmap form uses **1** request. A full CV Workspace run uses **3** requests (analyze,
+  read, improve), up to about 9 if requests are retried.
 
 ---
 
@@ -193,18 +221,29 @@ All endpoints accept and return JSON.
 | Endpoint | Method | Body | Success |
 |---|---|---|---|
 | `/api/careers` | `POST` | Student profile | `200 { "data": { profileSummary, careers[3] } }` |
-| `/api/skill-gap` | `POST` | `{ profile, career }` | `200 { "data": SkillGapAnalysis }` |
-| `/api/roadmap` | `POST` | `{ profile, career, skillGap? }` | `200 { "data": LearningRoadmapData }` |
+| `/api/skill-gap` | `POST` | Career Finder: `{ profile, career }` | `200 { "data": SkillGapAnalysis }` |
+| `/api/skill-gap` | `POST` | Own form: `{ mode: "direct", details: { targetRole, currentSkills[], experienceLevel, background, jobDescription } }` | `200 { "data": SkillGapAnalysis }` including `suggestedProjects[]` (`{ title, description, skillsPracticed[] }`, at most 4) |
+| `/api/roadmap` | `POST` | Career Finder: `{ profile, career, skillGap? }` | `200 { "data": LearningRoadmapData }` |
+| `/api/roadmap` | `POST` | Own form: `{ mode: "direct", details: { goal, currentLevel, skills[], learningStyle, weeklyTime, timeline, context }, skillGap? }` | `200 { "data": LearningRoadmapData }` |
 | `/api/health` | `GET` | – | `200 { "ok": true }` |
 | `/api/cv-analyze` | `POST` | `{ consent, file(s) or DOCX text, jobDescription? }` | `200 { "data": CvAnalysis }` |
 | `/api/cv-extract` | `POST` | Same as `/api/cv-analyze` (no job description) | `200 { "data": { document, unverifiedIds, verified, removedContactDetails } }` |
 | `/api/cv-improve` | `POST` | `{ consent, document, targetRole?, jobDescription?, hints? }` (text only, no files) | `200 { "data": { items, counts } }` |
 
 Errors are always `{ "error": "<safe, user-friendly message>" }`. Raw Gemini, SDK,
-network or internal error text is never returned. CV endpoints may add a
-machine-readable `code` (for example `consent_required`, `unreadable`,
-`rate_limited`, `daily_quota`, `quota_exhausted`) and, for unreadable files, a short
-`detail`.
+network or internal error text is never returned. CV endpoints and the **direct-mode**
+skill-gap and roadmap requests add a machine-readable `code` to AI quota errors
+(HTTP 429: `rate_limited`, `daily_quota` or `quota_exhausted`), so the UI can say
+"come back tomorrow" for a daily limit; Career Finder error bodies are unchanged
+(`{ "error" }` only). CV endpoints may also return `consent_required` or `unreadable`
+and, for unreadable files, a short `detail`.
+
+Direct-mode limits (checked in the browser and again on the server, with the same
+messages, in `src/shared/toolInputs.ts`): target role 150 characters, background 300,
+job description 5,000, goal 200, context 2,000, up to 30 skills of 80 characters;
+experience level and current level must be one of the listed options. The form
+details are sent to Gemini as data, never as instructions. The Career Finder request
+bodies above are unchanged; a body without `mode: "direct"` is always treated as one.
 
 | Status | Meaning |
 |---|---|
@@ -281,6 +320,10 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
 - If the browser blocks storage (e.g. some private modes), the app works normally without
   persistence.
 - The cooldown end time is stored separately under `careerlens:cooldownUntil`.
+- The Skill Gap Analyzer's and Learning Roadmap's **own forms and results** are stored
+  separately under `careerlens:tools:v1` (same tab scope and 24-hour limit, validated
+  on restore). **New Assessment does not clear them**; each form's **Clear form and
+  results** button removes that tool's details, pasted text and result from storage.
 - **CV data is never part of the saved session** (see [CV privacy model](#cv-privacy-model)).
 
 ---
@@ -382,7 +425,7 @@ packages are needed. Details: [`tests/README.md`](tests/README.md).
 |---|---|---|
 | `npm test` | All automated suites (about 3 minutes, includes real-time 75 s budget checks) | Dependencies installed; ports 3131–3132 free |
 | `npm run test:fast` | Same, skipping the real-time timeout/budget checks | Same |
-| `npm run test:browser` | Real-browser checks in headless Edge/Chrome (cooldown, session persistence, form limits, all pages, CV Analyzer, CV Improver, CV PDF) | Edge or Chrome installed (or `BROWSER_PATH` set); ports 3123 and 9333 free |
+| `npm run test:browser` | Real-browser checks in headless Edge/Chrome (cooldown, session persistence, form limits, all pages, independent Skill Gap and Roadmap tools, CV Analyzer, CV Improver, CV PDF) | Edge or Chrome installed (or `BROWSER_PATH` set); ports 3123 and 9333 free |
 
 Also run `npm run lint` and `npm run build` before committing.
 

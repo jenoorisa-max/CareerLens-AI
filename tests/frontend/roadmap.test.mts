@@ -33,7 +33,17 @@ check("no stages: 0/0, 0%, no current", JSON.stringify(roadmapStatus([], {})) ==
 check("1 of 3 rounds to 33%", roadmapStatus([stage(1), stage(2), stage(3)] as any, { 1: true }).percent === 33, null);
 
 console.log("--- empty, header and states");
-check("no assessment: 'Start with Career Finder' + Go to Career Finder", text(render({ profile: null, careers: [], selectedCareer: null })).includes("Start with Career Finder"), null);
+{
+  const none = render({ profile: null, careers: [], selectedCareer: null });
+  check("no assessment: tool opens (h1 for a personalized plan, not 'beginner'), no prerequisite message", text(none).includes("Your Personalized Learning Plan") && !text(none).includes("Beginner-Friendly") && !/Start with Career Finder|Go to Career Finder/.test(text(none)), text(none));
+  const panel = React.createElement("div", { id: "direct-panel-marker" });
+  check("no assessment: renders the tool's own form panel", render({ profile: null, careers: [], selectedCareer: null, directPanel: panel }).includes('id="direct-panel-marker"'), null);
+  const direct = render({ directPanel: panel, mode: "direct", onModeChange: noop });
+  check("with an assessment, direct mode: own form + 'Start from' switch, no career switcher",
+    direct.includes('id="direct-panel-marker"') && text(direct).includes("Start from") && !direct.includes('aria-labelledby="roadmap-career-label"'), null);
+  const matches = render({ directPanel: panel, mode: "matches", onModeChange: noop });
+  check("with an assessment, matches mode: unchanged career switcher, panel hidden", !matches.includes('id="direct-panel-marker"') && matches.includes('aria-labelledby="roadmap-career-label"'), null);
+}
 const head = render();
 check("one h1 'Your Beginner-Friendly Action Plan'", (head.match(/<h1\b/g) ?? []).length === 1 && text(head).includes("Your Beginner-Friendly Action Plan"), null);
 check("career switcher: labelled group, selected career aria-pressed", /role="group"[^>]*aria-labelledby="roadmap-career-label"/.test(head) && /aria-pressed="true"[^>]*>Career 1</.test(head) && (head.match(/aria-pressed="false"/g) ?? []).length === 2, null);
@@ -71,7 +81,8 @@ check("heading order: h1 > h2 sections > h3 stage titles > h4 parts", /<h3[^>]*>
 check("no invented numbers without a roadmap (no progress bar, no Stages count)", !/role="progressbar"/.test(head) && !text(head).includes("Stages"), null);
 
 console.log("--- design system");
-const src = readFileSync(new URL("../../src/components/LearningRoadmap.tsx", import.meta.url), "utf8");
+// Results markup lives in RoadmapResults.tsx (shared by the matches view and the direct form).
+const src = ["LearningRoadmap.tsx", "RoadmapResults.tsx", "DirectRoadmap.tsx"].map((f) => readFileSync(new URL(`../../src/components/${f}`, import.meta.url), "utf8")).join("\n");
 check("uses design-system classes", ["cl-card", "cl-btn-primary", "cl-btn-secondary", "cl-eyebrow", "cl-badge"].every((c) => src.includes(c)), null);
 check("no legacy palette colours left", !/#5B21B6|#4C1D95|#E8E1F8|#F3EEFF|#FAF8FF|#18132A|#EFEAF9|#DDD3F6|#DDD6FE|#EDE9FE|bslate-/i.test(src), src.match(/#[0-9A-F]{6}|slate-\d+/gi));
 

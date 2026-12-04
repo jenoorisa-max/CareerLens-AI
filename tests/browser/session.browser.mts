@@ -64,7 +64,7 @@ try {
   check("New Assessment clears the saved session", (await js(`sessionStorage.getItem('careerlens:session:v1')`)) === null);
   await reload();
   check("after New Assessment + REFRESH: empty Career Finder, nothing restored",
-    (await js(`!document.body.innerText.includes('Profile Synthesis') && document.querySelector('aside').innerText.includes('Complete your student profile')`)));
+    (await js(`!document.body.innerText.includes('Profile Synthesis') && document.querySelector('aside').innerText.includes('Every tool works on its own') && !document.querySelector('aside').innerText.includes('3 Matches')`)));
 
   await js(`sessionStorage.setItem('careerlens:session:v1', '{corrupt json')`); await reload();
   check("corrupt saved session -> app loads normally with an empty assessment", await js(`!!${btn("Try Sample Profile")} && !document.body.innerText.includes('Profile Synthesis')`));

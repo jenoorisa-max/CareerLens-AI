@@ -80,3 +80,51 @@ export function journeySteps(input: JourneyInput): JourneyStep[] {
     { key: "roadmap", done: career !== null && Boolean(input.roadmapsByCareer[career.title]) },
   ];
 }
+
+/** Results from the tools used on their own (src/lib/tools.ts). */
+export interface DirectResults {
+  skillGap: SkillGapAnalysis | null;
+  roadmap: { result: LearningRoadmapData; completed: Record<number, true> } | null;
+}
+
+export type ToolCardKey = "finder" | "skill-gap" | "roadmap" | "cv";
+
+/** Which view each tool page currently opens on ("direct" = its own form). */
+export interface ToolViews {
+  skillGap: "direct" | "matches";
+  roadmap: "direct" | "matches";
+}
+
+/**
+ * One short status line per tool card, from real saved results only (a tool
+ * without results gets none). Each card describes the result its tool page
+ * shows first: the Career Finder focus career in the matches view, the
+ * tool's own result in the direct view. If that view has nothing yet, the
+ * other result is used, so a card never hides a real result.
+ */
+export function toolStatuses(input: JourneyInput, direct: DirectResults, views: ToolViews): Partial<Record<ToolCardKey, string>> {
+  const out: Partial<Record<ToolCardKey, string>> = {};
+  const careers = input.careerResults?.careers ?? [];
+  if (careers.length) out.finder = `${careers.length} career ${careers.length === 1 ? "match" : "matches"} ready`;
+
+  const career = focusCareer(input);
+  const matchGap = career ? input.skillGapsByCareer[career.title] : undefined;
+  const gap = views.skillGap === "matches" ? matchGap ?? direct.skillGap : direct.skillGap ?? matchGap;
+  if (gap) {
+    const score = Math.min(100, Math.max(0, Math.round(Number(gap.readinessScore) || 0)));
+    out["skill-gap"] = `${score}% ready for ${gap.careerTitle}`;
+  }
+
+  const matchRoadmap = career && input.roadmapsByCareer[career.title]
+    ? (() => {
+        const p = roadmapProgress(career.title, input.roadmapsByCareer[career.title], input.completedStages);
+        return `${p.completed}/${p.total} stages done · ${career.title}`;
+      })()
+    : undefined;
+  const directRoadmap = direct.roadmap
+    ? `${direct.roadmap.result.stages.filter((s) => direct.roadmap!.completed[s.stageNumber]).length}/${direct.roadmap.result.stages.length} stages done · ${direct.roadmap.result.careerTitle}`
+    : undefined;
+  const roadmap = views.roadmap === "matches" ? matchRoadmap ?? directRoadmap : directRoadmap ?? matchRoadmap;
+  if (roadmap) out.roadmap = roadmap;
+  return out;
+}

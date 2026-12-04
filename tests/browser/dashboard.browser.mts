@@ -47,7 +47,24 @@ try {
     (await js(`document.querySelector('aside nav button[aria-current="page"]')?.textContent`))?.includes("Career Finder"));
   await nav("Dashboard"); await sleep(300);
   check("Dashboard opens; topbar title 'Dashboard'", (await title()) === "Dashboard" && (await text("Welcome to CareerLens AI")), await title());
-  check("empty state: 'Start with Career Finder', no numbers or progress", (await text("Start with Career Finder")) && !(await js(`!!document.querySelector('main [role="progressbar"]')`)));
+  check("empty state: Career Finder only suggested, no numbers or progress", (await text("Not sure where to start? Try Career Finder")) && !(await js(`!!document.querySelector('main [role="progressbar"]')`)));
+  check("all 4 tools shown as enabled cards (none locked)",
+    (await js(`[...document.querySelectorAll('main [data-tool]')].map(b => b.dataset.tool + (b.disabled ? ':disabled' : '')).join()`)) === "finder,skill-gap,roadmap,cv",
+    await js(`[...document.querySelectorAll('main [data-tool]')].map(b => b.dataset.tool).join()`));
+  for (const [tool, expected, ready] of [
+    ["skill-gap", "Skill Gap Analyzer", "!!document.querySelector('#sg-target-role')"],
+    ["roadmap", "Learning Roadmap", "!!document.querySelector('#rm-goal')"],
+    ["cv", "CV Workspace", "document.querySelector('#app-page-title')?.textContent === 'CV Workspace'"],
+  ]) {
+    await nav("Dashboard"); await sleep(200);
+    await click(`document.querySelector('main [data-tool="${tool}"]')`);
+    await waitFor(ready, 5000, tool);
+    check(`'${expected}' card opens the tool without Career Finder (no request)`, (await title()) === expected && api.length === 0, api);
+  }
+  await nav("Dashboard"); await sleep(200);
+  await viewport(375, 800, true); await sleep(300);
+  check("375px: tool cards stack without horizontal overflow", (await noOverflow()) && (await js(`(() => { const c = [...document.querySelectorAll('main [data-tool]')]; return c[0].getBoundingClientRect().top < c[1].getBoundingClientRect().top; })()`)));
+  await viewport(1280, 900); await sleep(300);
   check("viewing the Dashboard sent no AI request", api.length === 0, api);
   await click(visibleBtn("Open Career Finder"));
   await waitFor(`!!document.querySelector('#student-name')`, 5000, "finder");
@@ -99,7 +116,7 @@ try {
   for (const [label, expected] of [["Career Finder", "Career Finder"], ["Skill Gap Analyzer", "Skill Gap Analyzer"], ["Learning Roadmap", "Learning Roadmap"]]) {
     await nav("Dashboard"); await sleep(200);
     const before = api.length;
-    await click(`[...document.querySelectorAll('main button')].find(b => b.textContent.includes(${JSON.stringify(label)}) && b.textContent.includes('Open'))`);
+    await click(`document.querySelector('main [data-tool="${label === "Career Finder" ? "finder" : label === "Skill Gap Analyzer" ? "skill-gap" : "roadmap"}"]')`);
     await sleep(400);
     check(`quick access '${label}' opens the existing view with cached data (no request)`, (await title()) === expected && api.length === before, api.slice(before));
   }

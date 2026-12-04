@@ -31,12 +31,14 @@ check("mobile menu toggle is accessible (aria-expanded=false, aria-controls, lab
 check("mobile menu panel not rendered until opened", !html.includes('id="landing-mobile-menu"'), null);
 
 console.log("--- features, steps, value");
-for (const f of ["AI Career Finder", "Skill Gap Analyzer", "Personalized Learning Roadmap"]) {
+for (const f of ["AI Career Finder", "Skill Gap Analyzer", "Personalized Learning Roadmap", "CV Workspace"]) {
   check(`feature card '${f}' with an 'Open ${f}' button`, text.includes(f) && html.includes(`aria-label="Open ${f}"`), null);
 }
 for (const s of ["Discover career opportunities", "Identify your skill gaps", "Follow your learning roadmap"]) {
   check(`how-it-works step '${s}'`, text.includes(s), null);
 }
+check("features grid: 4 cards, responsive (2 columns, then 4)", (html.match(/aria-label="Open (?!menu)[^"]+"/g) ?? []).length === 4 && html.includes("md:grid-cols-2 xl:grid-cols-4"), html.match(/aria-label="Open [^"]+"/g));
+check("copy says the tools work on their own (no 'three connected tools')", /Each one works on its own/.test(text) && !/Three connected tools/i.test(text), null);
 check("'Why CareerLens AI' section present", text.includes("Why CareerLens AI"), null);
 check("final call to action present", /Start your career discovery journey/.test(text), null);
 check("footer has brand and tagline", /<footer[\s\S]*CareerLens[\s\S]*Discover Your Career\. Build Your Future\./.test(html), null);

@@ -69,16 +69,19 @@ try {
   await js(`history.back()`); await sleep(500);
   check("browser Back returns to the Landing Page", await onLanding());
 
-  for (const [feature, expectText, tabLabel] of [
-    ["AI Career Finder", "Your Student Profile", "Career Finder"],
-    ["Skill Gap Analyzer", "Complete Career Finder First", "Skill Gap Analyzer"],
-    ["Personalized Learning Roadmap", "Start with Career Finder", "Learning Roadmap"],
+  // Each target is an element that exists only on that app page (never on the
+  // Landing Page), so the wait cannot pass before navigation happens.
+  for (const [feature, readyExpr, tabLabel] of [
+    ["AI Career Finder", "!!document.querySelector('#student-name')", "Career Finder"],
+    ["Skill Gap Analyzer", "!!document.querySelector('#sg-target-role')", "Skill Gap Analyzer"],
+    ["Personalized Learning Roadmap", "!!document.querySelector('#rm-goal')", "Learning Roadmap"],
+    ["CV Workspace", "document.querySelector('#app-page-title')?.textContent === 'CV Workspace'", "CV Workspace"],
   ]) {
     await goLandingFresh();
     await click(`document.querySelector('[aria-label="Open ${feature}"]')`);
-    await waitFor(`document.body.innerText.includes(${JSON.stringify(expectText)})`, 10000, feature);
+    await waitFor(readyExpr, 10000, feature);
     const crumb = await js(`document.querySelector('#app-page-title')?.textContent ?? ''`);
-    check(`'${feature}' card opens the existing ${tabLabel} view`, (await onApp()) && crumb.includes(tabLabel), crumb);
+    check(`'${feature}' card opens the ${tabLabel} page`, (await onApp()) && crumb === tabLabel, crumb);
   }
   check("opening features without a profile sent no AI request", api.length === 0, api);
 

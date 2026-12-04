@@ -4,6 +4,7 @@ import {
   BarChart3,
   CheckCircle2,
   Compass,
+  FileText,
   GraduationCap,
   ListChecks,
   Map,
@@ -51,8 +52,8 @@ const FEATURES: Array<{
     icon: BarChart3,
     title: "Skill Gap Analyzer",
     description:
-      "Choose a recommended career to see which of your skills already transfer, which skills are missing, and what to learn first.",
-    points: ["Readiness overview for the role", "Missing skills ranked by importance", "A prioritised learning sequence"],
+      "Enter any target role and your current skills, or use a Career Finder match, to see which skills transfer, which are missing, and what to learn first.",
+    points: ["Readiness overview for the role", "Missing skills ranked by importance", "Practice projects to build them"],
     cta: "Analyze my skills",
   },
   {
@@ -60,24 +61,33 @@ const FEATURES: Array<{
     icon: Map,
     title: "Personalized Learning Roadmap",
     description:
-      "Turn your skill gaps into a four-stage plan with topics, tools, beginner-friendly resources and a hands-on project in every stage.",
+      "Set any learning goal, your level and how you like to learn, and get a four-stage plan with topics, tools, beginner-friendly resources and a hands-on project in every stage.",
     points: ["Four progressive learning stages", "A hands-on project in every stage", "Track your progress stage by stage"],
     cta: "Build my roadmap",
+  },
+  {
+    tab: "cv",
+    icon: FileText,
+    title: "CV Workspace",
+    description:
+      "Upload or paste your CV to get honest, structured feedback, then improve its wording line by line and export a clean PDF.",
+    points: ["Clear feedback on each section", "Suggested rewrites you approve", "Your CV is never stored"],
+    cta: "Open CV Workspace",
   },
 ];
 
 const STEPS = [
   {
     title: "Discover career opportunities",
-    text: "Complete a short profile about your studies, skills, interests and goals, and receive three career paths matched to your background.",
+    text: "Not sure which direction fits? Complete a short profile about your studies, skills, interests and goals, and receive three career paths matched to your background.",
   },
   {
     title: "Identify your skill gaps",
-    text: "Compare your current skills with what a chosen career needs, and see clearly what to prioritise next.",
+    text: "Compare your current skills with what any target role needs, and see clearly what to prioritise next. Start here if you already know your goal.",
   },
   {
     title: "Follow your learning roadmap",
-    text: "Work through a staged plan with resources and projects, and mark each stage complete as you progress.",
+    text: "Work through a staged plan with resources and projects, and mark each stage complete as you progress. Strengthen your CV in the CV Workspace whenever you are ready.",
   },
 ];
 
@@ -139,7 +149,7 @@ function ProductPreview() {
           <span className="text-[11px] font-medium text-ink-muted">Example preview · Computer Science student</span>
         </div>
 
-        <div className="grid gap-4 p-4 text-left sm:p-6 md:grid-cols-3">
+        <div className="grid gap-4 p-4 text-left sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
           {/* Career Finder */}
           <div className="rounded-control border border-line bg-surface p-4">
             <span className="cl-badge">
@@ -196,6 +206,24 @@ function ProductPreview() {
                 </li>
               ))}
             </ol>
+          </div>
+
+          {/* CV Workspace */}
+          <div className="rounded-control border border-line bg-surface p-4">
+            <span className="cl-badge">
+              <FileText className="h-3 w-3" /> CV Workspace
+            </span>
+            <ul className="mt-3 space-y-2.5 text-sm">
+              <li className="flex items-center gap-2 text-ink">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Clear structure
+              </li>
+              <li className="flex items-center gap-2 text-ink">
+                <Sparkles className="h-4 w-4 shrink-0 text-primary" /> Stronger project wording
+              </li>
+              <li className="flex items-center gap-2 text-ink">
+                <Target className="h-4 w-4 shrink-0 text-primary" /> Add measurable results
+              </li>
+            </ul>
           </div>
         </div>
       </div>
@@ -370,11 +398,11 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               <p className="cl-eyebrow">Features</p>
               <h2 className="mt-2 text-heading font-bold text-ink">Everything you need to plan your next step</h2>
               <p className="mt-3 text-ink-muted">
-                Three connected tools take you from exploring careers to a concrete plan for reaching one.
+                Four tools for exploring careers, closing skill gaps, planning your learning and strengthening your CV. Each one works on its own, and they share results when you use them together.
               </p>
             </div>
 
-            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-3">
+            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
               {FEATURES.map(({ tab, icon: Icon, title, description, points, cta }) => (
                 <li key={tab} className="cl-card cl-card-interactive cl-accent-top flex flex-col p-6">
                   <span className="cl-icon-tile flex h-11 w-11 items-center justify-center rounded-control">
@@ -410,7 +438,8 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
           <div className="cl-container">
             <div className="cl-reveal mx-auto max-w-reading text-center">
               <p className="cl-eyebrow">How it works</p>
-              <h2 className="mt-2 text-heading font-bold text-ink">Three steps from curiosity to a plan</h2>
+              <h2 className="mt-2 text-heading font-bold text-ink">From curiosity to a plan</h2>
+              <p className="mt-3 text-ink-muted">A suggested path. Every tool also works on its own, so start wherever you are.</p>
             </div>
             <div className="relative mt-12">
               {/* Connector between the three steps (decorative, wide screens). */}
