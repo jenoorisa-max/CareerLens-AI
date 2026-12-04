@@ -5,7 +5,8 @@
 CareerLens AI is an AI-powered career guidance web app for students. A student
 enters their education, skills, interests and goals; Google Gemini then
 recommends career paths, analyses the student's skill gap for a chosen career,
-and builds a step-by-step learning roadmap.
+and builds a step-by-step learning roadmap. The **CV Workspace** scores a
+student's CV and helps them improve its wording honestly, then export it as a PDF.
 
 > [!WARNING]
 > **Production is updated only through an explicitly approved merge to `main`.**
@@ -26,6 +27,7 @@ and builds a step-by-step learning roadmap.
 - [API behaviour](#api-behaviour)
 - [Reliability: retries, timeouts and cooldown](#reliability-retries-timeouts-and-cooldown)
 - [Session persistence](#session-persistence)
+- [CV Workspace](#cv-workspace)
 - [Testing](#testing)
 - [Running in production mode locally](#running-in-production-mode-locally)
 - [Deployment workflow (Vercel)](#deployment-workflow-vercel)
@@ -40,6 +42,7 @@ and builds a step-by-step learning roadmap.
 | **Career Finder** | Takes the student's profile and returns **3 tailored career paths** with a match score, explanation, day-to-day work, core skills and growth outlook. Includes a sample profile for quick demos. |
 | **Skill Gap Analyzer** | For a selected career: readiness score, skills the student already has, missing skills (Essential / Important / Helpful) and a prioritised learning sequence. |
 | **Learning Roadmap** | A 4-stage roadmap (topics, tools, beginner resources and a hands-on project per stage). Uses the skill-gap result as context when available. Stages can be ticked off; the plan can be printed. |
+| **CV Workspace** | One page with two tabs that share a single upload. **Analyze:** overall and category scores, an estimated ATS check, weak descriptions, concrete improvements and an optional job-description match. **Improve:** better wording for descriptions, bullet points and the summary, never adding facts; the student approves every change, can compare before and after, and exports a PDF. See [CV Workspace](#cv-workspace). |
 
 Reliability features built into the app:
 
@@ -59,6 +62,7 @@ Reliability features built into the app:
 | Backend (production) | Vercel serverless functions in [`api/`](api/) |
 | Backend (local) | Express 4 ([`server.ts`](server.ts)) with Vite middleware in development |
 | AI | Google Gemini via `@google/genai` (structured JSON output with response schemas) |
+| CV files (browser only) | `mammoth` (reads DOCX text in the browser), `jspdf` (builds the CV PDF in the browser, loaded on demand). Both are free, open-source npm packages; no paid service is used. |
 | Tooling | `tsx` (runs TypeScript scripts and tests), `tsc` (type check), Bun lockfile (`bun.lock`) |
 | CI | GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) |
 
@@ -91,6 +95,10 @@ src/App.tsx                                       api/careers.ts   ┐ Vercel fu
   never imports from `src/server/`, so server-only code and the Gemini SDK never
   reach the browser bundle.
 - **The Gemini API key is only read on the server** (`src/server/gemini.ts`).
+- **CV Workspace** follows the same pattern: `api/cv-analyze.ts`, `api/cv-extract.ts` and
+  `api/cv-improve.ts` are thin wrappers around `src/server/cv/`; the UI lives in
+  `src/features/cv/`; the fact guard (`src/shared/cvFactGuard.ts`) and the CV content
+  model (`src/shared/cvDocument.ts`) are pure TypeScript shared by both sides.
 
 ---
 
@@ -173,7 +181,8 @@ Never commit a real API key.
 - Free-tier quotas apply **per Google Cloud project** (check your current limits at
   `https://aistudio.google.com/rate-limit`). Each full student journey uses roughly
   7 requests (1 career search + up to 3 skill gaps + up to 3 roadmaps), more if
-  requests are retried.
+  requests are retried. A full CV Workspace run uses **3** requests (analyze, read,
+  improve), up to about 9 if requests are retried.
 
 ---
 
@@ -187,9 +196,15 @@ All endpoints accept and return JSON.
 | `/api/skill-gap` | `POST` | `{ profile, career }` | `200 { "data": SkillGapAnalysis }` |
 | `/api/roadmap` | `POST` | `{ profile, career, skillGap? }` | `200 { "data": LearningRoadmapData }` |
 | `/api/health` | `GET` | – | `200 { "ok": true }` |
+| `/api/cv-analyze` | `POST` | `{ consent, file(s) or DOCX text, jobDescription? }` | `200 { "data": CvAnalysis }` |
+| `/api/cv-extract` | `POST` | Same as `/api/cv-analyze` (no job description) | `200 { "data": { document, unverifiedIds, verified, removedContactDetails } }` |
+| `/api/cv-improve` | `POST` | `{ consent, document, targetRole?, jobDescription?, hints? }` (text only, no files) | `200 { "data": { items, counts } }` |
 
 Errors are always `{ "error": "<safe, user-friendly message>" }`. Raw Gemini, SDK,
-network or internal error text is never returned.
+network or internal error text is never returned. CV endpoints may add a
+machine-readable `code` (for example `consent_required`, `unreadable`,
+`rate_limited`, `daily_quota`, `quota_exhausted`) and, for unreadable files, a short
+`detail`.
 
 | Status | Meaning |
 |---|---|
@@ -197,8 +212,9 @@ network or internal error text is never returned.
 | `401` | AI service authentication problem (generic message) |
 | `405` | Wrong HTTP method on an API route |
 | `404` | Unknown `/api` path (local server) |
-| `413` | Request body too large (local server) |
-| `429` | Gemini rate limit or quota reached |
+| `413` | Request body too large (CV endpoints: above 4.4 MB for uploads, 1 MB for `/api/cv-improve`) |
+| `422` | CV unreadable or no CV content found (`/api/cv-analyze`, `/api/cv-extract`) |
+| `429` | Gemini rate limit or quota reached (per-minute and daily free-tier limits get different messages) |
 | `500` | AI service not configured, or unexpected error |
 | `502` | AI output unusable (empty, invalid JSON, wrong shape) or unknown model |
 | `503` | AI service busy/overloaded or unreachable |
@@ -265,6 +281,95 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
 - If the browser blocks storage (e.g. some private modes), the app works normally without
   persistence.
 - The cooldown end time is stored separately under `careerlens:cooldownUntil`.
+- **CV data is never part of the saved session** (see [CV privacy model](#cv-privacy-model)).
+
+---
+
+## CV Workspace
+
+Sidebar entry **CV Workspace**, with two tabs. Both tabs use the **same uploaded CV**,
+so the student uploads once; switching tabs or pages keeps all work in memory.
+
+### Analyze tab (`POST /api/cv-analyze`)
+
+- Upload **one PDF**, **one DOCX** or **up to 5 page images** (PNG/JPEG; reorderable,
+  compressed in the browser). Total file size about 3 MB.
+- DOCX text is read in the browser; detected email addresses, phone numbers and
+  address lines are removed **before sending**, with a preview of what will be sent.
+- Optional job description (up to 5,000 characters) for a match section.
+- Result: overall and category scores, estimated ATS compatibility, weak descriptions,
+  concrete improvements and missing keywords. **Improve this CV's wording** opens the
+  Improve tab with the same CV.
+
+### Improve tab (`POST /api/cv-extract`, then `POST /api/cv-improve`)
+
+1. **Read your CV:** the CV is turned into editable sections in its own words. The
+   name and contact details are left out (and removed again on the server as a safety
+   net). For DOCX files, any item not found word for word in the file is flagged.
+2. **Check the content:** the student corrects the content and must confirm they have
+   checked it. Optional target role / job description. If the same CV was analysed,
+   its weak descriptions and tips can focus the suggestions.
+3. **Review each suggestion:** original and suggested wording side by side; for each
+   one the student can **accept**, **keep the original**, **edit** or **remove** it
+   (no "accept all"). Only descriptions, bullet points and the summary are rewritten;
+   titles, organisations, dates, qualifications and skills never are.
+   - **Compare before and after:** a read-only, full-document view. "Before" is the
+     content the student confirmed in step 2 (with their corrections), **not** the
+     raw uploaded file; "After" has their decisions applied.
+   - **Copy as text**, or create a **PDF** (below).
+
+### Fact preservation (`src/shared/cvFactGuard.ts`)
+
+- The prompt forbids adding facts or raising the level of responsibility; where a
+  number would help, the AI may only insert a placeholder such as `[add number of users]`.
+- Every suggestion is then checked by **deterministic rules (no AI)** against its own
+  CV entry (the summary against the whole CV). A suggestion is **blocked** if it adds a
+  number, date, link or email, a name or organisation, a technology, an achievement
+  claim (e.g. "award", "certified") or a stronger responsibility verb than the original
+  line (e.g. "assisted" → "led"). Blocked text is never sent to the browser, so it can
+  never be accepted.
+- The student's own edits are checked with the same rules and **flagged** (not blocked),
+  so they can confirm the details are true.
+- Limits: the rules use word lists and patterns, so an unusual skill written in lower
+  case could pass; content read from a PDF or photo cannot be checked word for word, so
+  step 2 asks the student to compare it carefully.
+
+### PDF export (browser only, no AI call)
+
+- Built with `jspdf` in the browser: A4, single column (ATS friendly), selectable text,
+  "Page X of Y". Only the student's final, approved content is used; the name and
+  contact details are typed locally for the PDF and **never sent to the server**.
+- PDF creation is blocked while `[add …]` placeholders or `[… removed]` markers remain.
+- **Urdu and other scripts:** the built-in PDF font cannot show Urdu, Arabic, Chinese
+  or emoji, so PDF creation is disabled for such content and **Print / Save as PDF** is
+  offered instead. The print view sets `dir="auto"` on every block (Urdu lines run right
+  to left, English lines left to right), marks Urdu/Arabic text with `lang`, and uses
+  fonts already installed on the device (Nastaliq first for Urdu, then Naskh). No font
+  files are downloaded.
+
+### CV privacy model
+
+- **No storage:** the CV, extracted content, results, suggestions and decisions exist
+  only in memory. They are never written to `localStorage`, `sessionStorage`, the saved
+  app session, a database or logs, and are gone after a page reload.
+- **Consent first:** each tab asks for its own consent before anything is sent. The
+  notice explains that PDF and photo uploads are sent to Google Gemini **as the original
+  file**, including any contact details in it.
+- **Contact details:** removed from DOCX text before analysis/reading; never part of the
+  improvement request (`/api/cv-improve` receives text content only, no files).
+- **Third-party processing:** CV data is processed by Google Gemini (free tier) under
+  Google's terms.
+
+### Quota protection
+
+- HTTP 429 is never retried. The server reads which free-tier limit was hit:
+  **per-minute** → "please wait a moment" plus the shared 15 s cooldown;
+  **daily** → "come back tomorrow", and the Improve tab sends no further AI requests
+  until the page is reloaded; **unknown** → a neutral message.
+- Duplicate clicks send one request; the cooldown is shared with all other AI features.
+- There is no server-side rate limit: keep Vercel **Deployment Protection** on for
+  Preview deployments and use a **separate free Gemini key for Preview** so testing does
+  not use the Production quota.
 
 ---
 
@@ -277,7 +382,7 @@ packages are needed. Details: [`tests/README.md`](tests/README.md).
 |---|---|---|
 | `npm test` | All automated suites (about 3 minutes, includes real-time 75 s budget checks) | Dependencies installed; ports 3131–3132 free |
 | `npm run test:fast` | Same, skipping the real-time timeout/budget checks | Same |
-| `npm run test:browser` | Real-browser checks in headless Edge/Chrome (cooldown, session persistence, form limits) | Edge or Chrome installed (or `BROWSER_PATH` set); ports 3123 and 9333 free |
+| `npm run test:browser` | Real-browser checks in headless Edge/Chrome (cooldown, session persistence, form limits, all pages, CV Analyzer, CV Improver, CV PDF) | Edge or Chrome installed (or `BROWSER_PATH` set); ports 3123 and 9333 free |
 
 Also run `npm run lint` and `npm run build` before committing.
 
@@ -340,6 +445,8 @@ per 10 minutes). Start it in **Log** mode, review the traffic, then switch to 42
 - **Student data:** the app has no database and no accounts. Profile and results are
   kept only in the student's own browser tab (`sessionStorage`) and are sent to Google
   Gemini to generate results. Logs contain no prompts or student details.
+- **CV data:** kept in memory only and never stored or logged; see
+  [CV privacy model](#cv-privacy-model).
 - **Third-party processing:** requests are processed by Google Gemini under Google's
   terms. Review Google's data-use terms for the plan in use (free-tier data may be
   handled differently from paid tiers) before using the app with real student data.

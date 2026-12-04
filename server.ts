@@ -10,6 +10,8 @@ import {
   handleSkillGap,
 } from "./src/server/handlers.ts";
 import { handleCvAnalyze } from "./src/server/cv/handlers.ts";
+import { handleCvExtract } from "./src/server/cv/extract.ts";
+import { handleCvImprove } from "./src/server/cv/improve.ts";
 import { CV_LIMITS } from "./src/shared/cvLimits.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,7 +27,7 @@ if (process.argv.includes("--production")) {
 // Schemas, prompts, validation and handler logic live in src/server/ and are
 // shared with the Vercel functions in api/, so both entry points behave the same.
 
-const API_POST_ROUTES = ["/api/careers", "/api/skill-gap", "/api/roadmap", "/api/cv-analyze"];
+const API_POST_ROUTES = ["/api/careers", "/api/skill-gap", "/api/roadmap", "/api/cv-analyze", "/api/cv-extract", "/api/cv-improve"];
 
 async function startServer() {
   const app = express();
@@ -33,6 +35,11 @@ async function startServer() {
   // registered before the global 1mb parser (which therefore never runs for it).
   app.post("/api/cv-analyze", express.json({ limit: CV_LIMITS.maxRequestBytes }), async (req, res) => {
     const result = await handleCvAnalyze(req.body);
+    res.status(result.status).json(result.body);
+  });
+  // CV Improver step 1 receives the same uploaded files, so the same limit.
+  app.post("/api/cv-extract", express.json({ limit: CV_LIMITS.maxRequestBytes }), async (req, res) => {
+    const result = await handleCvExtract(req.body);
     res.status(result.status).json(result.body);
   });
   app.use(express.json({ limit: "1mb" }));
@@ -53,6 +60,12 @@ async function startServer() {
 
   app.post("/api/roadmap", async (req, res) => {
     const result = await handleRoadmap(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  // CV Improver step 2: text only, uses the global 1mb limit above.
+  app.post("/api/cv-improve", async (req, res) => {
+    const result = await handleCvImprove(req.body);
     res.status(result.status).json(result.body);
   });
 

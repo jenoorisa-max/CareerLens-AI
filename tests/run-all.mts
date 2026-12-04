@@ -15,6 +15,9 @@ const SUITES = [
   "tests/server/gemini-parts.test.mts",          // CV Analyzer Stage 2: optional inline PDF/image parts, text-only unchanged
   "tests/server/express.test.mts",               // Local server: SPA fallback, API 404/405, JSON errors, npm start, vercel.json
   "tests/server/cv-analyze.test.mts",            // CV Analyzer Stage 3: /api/cv-analyze validation, consent, privacy, AI output
+  "tests/server/gemini-quota.test.mts",          // Stage 5A: per-minute vs daily free-tier quota, shared error wording
+  "tests/server/cv-fact-guard.test.mts",         // Stage 5A: deterministic fact guard (no invented facts, no raised responsibility)
+  "tests/server/cv-improver.test.mts",           // Stage 5A: /api/cv-extract and /api/cv-improve
   "tests/frontend/api-and-display.test.mts",     // D1: postJSON, score clamping, padding, render
   "tests/frontend/request-coordination.test.mts",// D2 + follow-up: dedupe, sessions, roadmap wait, failures
   "tests/frontend/cooldown.test.mts",            // D3: 15s cooldown after 503/429
@@ -31,6 +34,8 @@ const SUITES = [
   "tests/frontend/visual.test.mts",              // Phase 1 depth/atmosphere classes, tint contrast, a11y structure
   "tests/frontend/motion.test.mts",              // Phase 1 final motion polish and complete reduced-motion support
   "tests/frontend/cv-analyzer.test.mts",         // CV Analyzer Stage 4: upload rules, redaction, DOCX, request, shared cooldown, rendering
+  "tests/frontend/cv-improver.test.mts",         // Stage 5B: CV Improver editing, decisions (blocked never accepted), consent, wording, rendering
+  "tests/frontend/cv-pdf.test.mts",              // Stage 5C: CV PDF (approved content only, placeholders block, multi-page layout, daily lock)
 ];
 
 const env = { ...process.env };

@@ -42,6 +42,44 @@ globalThis.fetch = (async (url: any, init?: any) => {
   if (delay > 0) await new Promise((r) => setTimeout(r, delay));
   // CV Analyzer: markers in the job description pick a scenario
   // (MOCK_UNREADABLE -> unreadable verdict, MOCK_OVERLOAD -> 503).
+  // CV Improver (Stage 5B): extraction and improvement.
+  const reply = (data: unknown) => json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(data) }] }, finishReason: "STOP" }] });
+  const promptText = () => { const out: string[] = []; const walk = (v: any) => { if (typeof v === "string") out.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); }; try { walk(JSON.parse(body)); } catch { /* not JSON */ } return out.join("\n"); };
+  if (body.includes("Transcribe this CV into structured sections")) {
+    if (body.includes("MOCK_UNREADABLE")) { console.log("[mock] cv-extract -> 200 (unreadable)"); return reply({ cvReadable: false, readabilityNote: "The text is too faint to read.", sections: [] }); }
+    console.log("[mock] cv-extract -> 200");
+    return reply({ cvReadable: true, readabilityNote: "", sections: [
+      { kind: "summary", heading: "Profile", entries: [{ title: "", organization: "", dates: "", location: "", lines: ["Computer science student interested in mobile development."] }] },
+      { kind: "education", heading: "Education", entries: [{ title: "BS Computer Science", organization: "University of Lahore", dates: "2021 - 2025", location: "", lines: [] }] },
+      { kind: "projects", heading: "Projects", entries: [{ title: "Attendance App", organization: "", dates: "", location: "", lines: ["Built a student attendance app using Flutter and Firebase.", "Presented the app to classmates."] }] },
+      { kind: "experience", heading: "Volunteering", entries: [{ title: "Volunteer", organization: "Computing Society", dates: "2023", location: "", lines: [
+        "Helped with various tasks in the computing society.", "Organised weekly coding meetups.", "Contact: amina.tariq@example.com"] }] },
+      { kind: "skills", heading: "Skills", entries: [{ title: "", organization: "", dates: "", location: "", lines: ["Python", "SQL", "Flutter"] }] },
+    ] });
+  }
+  if (body.includes("Improve the wording of these CV lines")) {
+    const prompt = promptText();
+    if (prompt.includes("MOCK_DAILY")) {
+      console.log("[mock] cv-improve -> 429 (daily)");
+      return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota.", details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        violations: [{ quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests", quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } }, 429);
+    }
+    if (prompt.includes("MOCK_MINUTE")) {
+      console.log("[mock] cv-improve -> 429 (per minute)");
+      return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota.", details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        violations: [{ quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests", quotaId: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" }] }] } }, 429);
+    }
+    const block = prompt.match(/<<<CV_LINES\n([\s\S]*?)\nCV_LINES>>>/);
+    const units: Array<{ id: string; text: string }> = block ? JSON.parse(block[1]) : [];
+    const rewrite = (t: string) =>
+      t.startsWith("Built a student attendance app") ? "Developed a student attendance app with Flutter and Firebase, used by [add number of users] students."
+        : t.startsWith("Helped with various tasks") ? "Led the computing society's events team of 20 members." // must be blocked
+        : t.startsWith("Computer science student interested") ? "Computer science student with hands-on Flutter and Firebase project experience, interested in mobile development."
+        : t.startsWith("Organised weekly coding meetups") ? "Organised weekly coding meetups for fellow society members."
+        : t;
+    console.log(`[mock] cv-improve -> 200 (${units.length} lines)`);
+    return reply({ items: units.map((u) => ({ id: u.id, improved: rewrite(u.text), reason: rewrite(u.text) === u.text ? "Already clear." : "Clearer, more professional wording." })) });
+  }
   if (body.includes("Analyse this CV")) {
     if (body.includes("MOCK_OVERLOAD")) {
       console.log("[mock] cv-analyze -> 503");

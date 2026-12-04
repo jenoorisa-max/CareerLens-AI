@@ -4,6 +4,8 @@
 // review exactly what will be sent. This is a best-effort heuristic: the UI
 // shows the redacted text before anything is sent.
 
+import type { CvDocument } from "../../../types/cvDocument";
+
 export interface RedactionResult {
   text: string;
   counts: { emails: number; phones: number; addresses: number };
@@ -79,4 +81,29 @@ export function describeRedaction(counts: RedactionResult["counts"]): string {
   if (counts.phones) parts.push(`${counts.phones} phone number${counts.phones > 1 ? "s" : ""}`);
   if (counts.addresses) parts.push(`${counts.addresses} address line${counts.addresses > 1 ? "s" : ""}`);
   return parts.length ? `Removed ${parts.join(", ")}.` : "No contact details were detected.";
+}
+
+/**
+ * Structured CV content (CV Improver): removes detected contact details from
+ * every field and line. Used by the browser before an improvement request and
+ * by the server as a safety net (src/server/cv/extract.ts), so both apply
+ * exactly the same rule.
+ */
+export function scrubContactDetails(doc: CvDocument): { document: CvDocument; removed: number } {
+  let removed = 0;
+  const clean = (t: string) => {
+    if (!t) return t;
+    const r = redactContactDetails(t);
+    removed += r.counts.emails + r.counts.phones + r.counts.addresses;
+    return r.text;
+  };
+  const sections = doc.sections.map((s) => ({
+    ...s,
+    entries: s.entries.map((e) => ({
+      ...e,
+      title: clean(e.title), organization: clean(e.organization), dates: clean(e.dates), location: clean(e.location),
+      lines: e.lines.map((l) => ({ ...l, text: clean(l.text) })),
+    })),
+  }));
+  return { document: { sections }, removed };
 }

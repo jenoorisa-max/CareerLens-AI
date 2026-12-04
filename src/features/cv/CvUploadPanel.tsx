@@ -21,10 +21,17 @@ interface CvUploadPanelProps {
   onMovePage: (from: number, to: number) => void;
   onClear: () => void;
   onRedactChange: (value: boolean) => void;
+  /** Element id prefix (default "cv"), so the panel can appear in more than one CV tab. */
+  idPrefix?: string;
+  /** Card heading (default "1. Upload your CV"). */
+  title?: string;
+  /** What the text is sent for (default "analysis"). */
+  purpose?: string;
 }
 
 export default function CvUploadPanel(props: CvUploadPanelProps) {
   const { upload, processing, error, disabled, redact, redaction } = props;
+  const p = props.idPrefix ?? "cv";
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const canAddImages = !upload || (upload.kind === "images" && upload.pages.length < 5);
@@ -35,13 +42,13 @@ export default function CvUploadPanel(props: CvUploadPanelProps) {
   };
 
   return (
-    <section className="cl-card p-6 sm:p-8" aria-labelledby="cv-upload-title">
+    <section className="cl-card p-6 sm:p-8" aria-labelledby={`${p}-upload-title`}>
       <div className="flex items-start gap-3">
         <span className="cl-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-control">
           <FileUp className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <h2 id="cv-upload-title" className="font-display text-lg font-bold text-ink">1. Upload your CV</h2>
+          <h2 id={`${p}-upload-title`} className="font-display text-lg font-bold text-ink">{props.title ?? "1. Upload your CV"}</h2>
           <p className="mt-0.5 text-sm text-ink-muted">
             One PDF, one DOCX file, or up to 5 JPG/PNG images (one per page). PDFs can be up to 3 MB.
           </p>
@@ -63,7 +70,7 @@ export default function CvUploadPanel(props: CvUploadPanelProps) {
             setDragging(false);
             if (!disabled) props.onFiles([...e.dataTransfer.files]);
           }}
-          data-testid="cv-dropzone"
+          data-testid={`${p}-dropzone`}
         >
           <FileUp className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
           <p className="mt-3 text-sm font-semibold text-ink">
@@ -72,22 +79,22 @@ export default function CvUploadPanel(props: CvUploadPanelProps) {
           <p className="mt-1 text-xs text-ink-muted">or</p>
           <input
             ref={inputRef}
-            id="cv-file-input"
+            id={`${p}-file-input`}
             type="file"
             className="sr-only"
             accept={ACCEPT_ATTRIBUTE}
             multiple
             disabled={disabled}
-            aria-describedby="cv-upload-help"
+            aria-describedby={`${p}-upload-help`}
             onChange={(e) => pick(e.target.files)}
           />
           <label
-            htmlFor="cv-file-input"
+            htmlFor={`${p}-file-input`}
             className={`cl-btn cl-btn-secondary mt-3 ${disabled ? "pointer-events-none" : "cursor-pointer"}`}
           >
             Choose file{upload?.kind === "images" ? "s" : ""}
           </label>
-          <p id="cv-upload-help" className="mt-3 text-xs text-ink-muted">
+          <p id={`${p}-upload-help`} className="mt-3 text-xs text-ink-muted">
             PDF, DOCX, JPG or PNG. Photos are resized in your browser before sending.
           </p>
         </div>
@@ -156,7 +163,7 @@ export default function CvUploadPanel(props: CvUploadPanelProps) {
               <div className="rounded-control border border-line bg-canvas p-3.5">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
-                    id="cv-redact"
+                    id={`${p}-redact`}
                     type="checkbox"
                     checked={redact}
                     disabled={disabled}
@@ -165,7 +172,7 @@ export default function CvUploadPanel(props: CvUploadPanelProps) {
                   />
                   <span className="text-sm">
                     <span className="font-semibold text-ink">Remove my contact details before sending</span>
-                    <span className="block text-ink-muted">Email addresses, phone numbers and address lines are replaced in the text sent for analysis. Your file is not changed.</span>
+                    <span className="block text-ink-muted">Email addresses, phone numbers and address lines are replaced in the text sent for {props.purpose ?? "analysis"}. Your file is not changed.</span>
                   </span>
                 </label>
                 {redact && redaction && (
@@ -176,7 +183,7 @@ export default function CvUploadPanel(props: CvUploadPanelProps) {
                     </p>
                     <pre
                       tabIndex={0}
-                      aria-label="Text that will be sent for analysis"
+                      aria-label={`Text that will be sent for ${props.purpose ?? "analysis"}`}
                       className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-control border border-line bg-surface p-3 font-sans text-xs leading-relaxed text-ink"
                     >
                       {redaction.text}

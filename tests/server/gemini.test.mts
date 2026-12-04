@@ -83,16 +83,15 @@ const origError = console.error;
 console.error = (...args: unknown[]) => { logs.push(args.map(String).join(" ")); };
 
 // ------------------------------------------------------------- helpers
+// Stage 5A: one shared wording for all AI features (career features have no
+// "Your CV is safe" suffix; that is covered by tests/server/gemini-quota.test.mts).
 const SAFE_MESSAGES = new Set([
   "The AI service is temporarily unavailable. Please try again later.",
-  "The AI service is busy right now. Please try again in a moment.",
-  "Gemini API rate limit or quota reached. Please wait a moment and try again.",
-  "The AI took too long to respond. Please try again.",
-  "Could not reach the AI service. Please try again in a moment.",
-  "The AI could not generate a response this time. Please try again.",
+  "Something went wrong while processing your request. Please try again shortly.",
+  "We're experiencing high AI traffic right now. Please wait a moment and try again.",
+  "Our free AI capacity has reached its limit for today. Please come back tomorrow and try again. Thank you for your patience!",
+  "Our free AI capacity is under heavy demand right now. Please try again later.",
   "The AI could not generate a response for these details. Please review your input and try again.",
-  "Unable to parse structured AI output. Please try again.",
-  "Something went wrong while generating your results. Please try again.",
   "Unable to generate career recommendations. Please try again.", // pre-existing handler message
 ]);
 const BANNED = ["MOCK", "overloaded", "fetch failed", "aborted", "ECONNRESET", "{", "AIza", "Student-", "INTERNAL_SECRET", "Unexpected token"];
@@ -130,16 +129,19 @@ async function expectError(label: string, endpoint: Parameters<typeof run>[0], i
   return r;
 }
 const deepEq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// Temporary problems (busy model, network, timeout, empty or unreadable output)
+// now share one message; a 429 without quota details gets the neutral message.
+const TEMPORARY = "Something went wrong while processing your request. Please try again shortly.";
 const M = {
-  busy: "The AI service is busy right now. Please try again in a moment.",
-  quota: "Gemini API rate limit or quota reached. Please wait a moment and try again.",
-  generic: "Something went wrong while generating your results. Please try again.",
+  busy: TEMPORARY,
+  quota: "Our free AI capacity is under heavy demand right now. Please try again later.",
+  generic: TEMPORARY,
   unavailable: "The AI service is temporarily unavailable. Please try again later.",
-  network: "Could not reach the AI service. Please try again in a moment.",
-  empty: "The AI could not generate a response this time. Please try again.",
+  network: TEMPORARY,
+  empty: TEMPORARY,
   blocked: "The AI could not generate a response for these details. Please review your input and try again.",
-  unreadable: "Unable to parse structured AI output. Please try again.",
-  timeout: "The AI took too long to respond. Please try again.",
+  unreadable: TEMPORARY,
+  timeout: TEMPORARY,
 };
 
 // ================================================================ FAST TESTS

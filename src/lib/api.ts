@@ -13,23 +13,33 @@ export type ApiResult<T> =
  */
 export const CLIENT_TIMEOUT_MS = 95_000;
 
-const MESSAGES = {
+/**
+ * Used only when no usable server message arrives (e.g. a platform HTML error
+ * page). Same wording as the server (src/server/gemini.ts USER_MESSAGES). A
+ * 429 without the server's JSON cannot tell a per-minute limit from the daily
+ * quota, so it gets the neutral quota message rather than a guess.
+ */
+export const CLIENT_MESSAGES = {
   network: "Could not reach CareerLens AI. Please check your connection and try again.",
-  timeout: "The request took too long. Please try again.",
   tooLarge: "Your details are too long to process. Please shorten them and try again.",
-  rateLimited: "Too many requests right now. Please wait a moment and try again.",
-  busy: "The AI service is busy right now. Please try again in a moment.",
-  gatewayTimeout: "The AI took too long to respond. Please try again.",
-  server: "Something went wrong on our side. Please try again.",
+  quotaUnknown: "Our free AI capacity is under heavy demand right now. Please try again later.",
+  temporary: "Something went wrong while processing your request. Please try again shortly.",
 } as const;
 
-function messageForStatus(status: number, fallback: string): string {
-  if (status === 413) return MESSAGES.tooLarge;
-  if (status === 429) return MESSAGES.rateLimited;
-  if (status === 502 || status === 503) return MESSAGES.busy;
-  if (status === 504) return MESSAGES.gatewayTimeout;
-  if (status >= 500) return MESSAGES.server;
+/** CV features add the same reassurance the server adds. */
+const CV_SAFE = " Your CV is safe.";
+
+function messageForStatus(status: number, fallback: string, cv: boolean): string {
+  const safe = cv ? CV_SAFE : "";
+  if (status === 413) return CLIENT_MESSAGES.tooLarge;
+  if (status === 429) return CLIENT_MESSAGES.quotaUnknown + safe;
+  if (status >= 500) return CLIENT_MESSAGES.temporary + safe;
   return fallback;
+}
+
+export interface PostOptions {
+  /** CV features: fallback messages end with "Your CV is safe." like the server's. */
+  cv?: boolean;
 }
 
 function parseJSON(text: string): unknown {
@@ -49,8 +59,10 @@ function parseJSON(text: string): unknown {
 export async function postJSON<T>(
   url: string,
   body: unknown,
-  fallbackMessage: string
+  fallbackMessage: string,
+  options: PostOptions = {}
 ): Promise<ApiResult<T>> {
+  const cv = options.cv === true;
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -70,7 +82,7 @@ export async function postJSON<T>(
       });
       text = await response.text();
     } catch {
-      return { ok: false, status: 0, message: timedOut ? MESSAGES.timeout : MESSAGES.network };
+      return { ok: false, status: 0, message: timedOut ? CLIENT_MESSAGES.temporary + (cv ? CV_SAFE : "") : CLIENT_MESSAGES.network };
     }
 
     const payload = parseJSON(text);
@@ -93,7 +105,7 @@ export async function postJSON<T>(
     return {
       ok: false,
       status: response.status,
-      message: serverMessage ?? messageForStatus(response.status, fallbackMessage),
+      message: serverMessage ?? messageForStatus(response.status, fallbackMessage, cv),
       ...(code ? { code } : {}),
       ...(detail ? { detail } : {}),
     };

@@ -74,11 +74,11 @@ try {
   await waitFor(`!window.__beforeReload && document.readyState === 'complete' && !!document.querySelector('aside nav')`, 30000, "reload");
 
   console.log("--- navigation and empty state");
-  await nav("CV Analyzer");
+  await nav("CV Workspace");
   await waitFor(`!!document.querySelector('#cv-file-input')`, 5000, "cv page");
   await js(SETUP);
-  check("sidebar 'CV Analyzer' opens the page; title and one visible h1",
-    (await js(`document.querySelector('#app-page-title').textContent`)) === "CV Analyzer" && (await js(`[...document.querySelectorAll('h1')].filter(h => h.offsetParent !== null).length`)) === 1);
+  check("sidebar 'CV Workspace' opens the page; title and one visible h1",
+    (await js(`document.querySelector('#app-page-title').textContent`)) === "CV Workspace" && (await js(`[...document.querySelectorAll('h1')].filter(h => h.offsetParent !== null).length`)) === 1);
   check("Analyze is disabled before a file and consent; no request", (await js(`${btn("Analyze my CV")}.disabled`)) && cvRequests().length === 0);
   check("file input is labelled and keyboard-reachable (visible 'Choose file' label)", await js(`(() => { const el = document.getElementById('cv-file-input'); return !!el && el.labels.length > 0 && el.labels[0].offsetParent !== null && !el.disabled; })()`));
 
@@ -116,8 +116,8 @@ try {
   check("finished analysis announced to screen readers", (await js(`[...document.querySelectorAll('[aria-live=polite]')].some(r => r.textContent === 'CV analysis ready. Overall score 72 out of 100.')`)));
 
   console.log("--- results kept across navigation; nothing persisted");
-  await nav("Dashboard"); await sleep(300); await nav("CV Analyzer"); await sleep(300);
-  check("back on CV Analyzer: results still shown, no new request", (await text("Your CV analysis")) && cvRequests().length === 1);
+  await nav("Dashboard"); await sleep(300); await nav("CV Workspace"); await sleep(300);
+  check("back on CV Workspace: results still shown, no new request", (await text("Your CV analysis")) && cvRequests().length === 1);
   const stored = await js(`JSON.stringify({ s: Object.fromEntries(Object.keys(sessionStorage).map(k => [k, sessionStorage.getItem(k)])), l: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) })`);
   check("no CV content in sessionStorage or localStorage", !/example\.com|attendance app|Flutter|amina|cv-analyze|overallScore/i.test(stored), stored.slice(0, 200));
   for (const w of [1440, 1024, 768, 390, 360]) { await viewport(w, w < 1024); await sleep(200); if (!(await noOverflow())) check(`${w}px results: no horizontal overflow`, false); }
@@ -167,7 +167,7 @@ try {
   const before = cvRequests().length;
   await nav("Career Finder"); await sleep(300);
   check("the same cooldown blocks Career Finder (shared, not a separate system)", await js(`/Try again in \\d+s/.test(document.querySelector('button[type=submit]').textContent) && document.querySelector('button[type=submit]').disabled`));
-  await nav("CV Analyzer"); await sleep(200);
+  await nav("CV Workspace"); await sleep(200);
   await js(`${btn("Try again in")}?.click()`); await sleep(300);
   check("no request is sent during the cooldown", cvRequests().length === before);
 

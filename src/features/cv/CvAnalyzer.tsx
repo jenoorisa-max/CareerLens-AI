@@ -1,138 +1,64 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { AlertCircle, ExternalLink, FileSearch, Loader2, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import CvUploadPanel, { type CvUpload } from "./CvUploadPanel";
+import CvUploadPanel from "./CvUploadPanel";
 import CvResults from "./CvResults";
-import { checkSelection, detectKind, moveItem, type CandidateFile } from "./lib/files";
-import { blobToBase64, prepareImage } from "./lib/images";
-import { extractDocxText } from "./lib/docx";
-import { redactContactDetails } from "./lib/redaction";
-import { buildCvAnalyzeRequest, checkBeforeSend, type PreparedCv } from "./lib/request";
+import { buildCvAnalyzeRequest, checkBeforeSend } from "./lib/request";
+import { useCvWorkspaceState, type CvWorkspaceState, type RunShared } from "./workspaceState";
 import { CV_LIMITS } from "../../shared/cvLimits";
-import { postJSON, type ApiResult } from "../../lib/api";
+import { postJSON } from "../../lib/api";
 import type { CvAnalysis } from "../../types/cv";
 
-/** The shared coordinator's runShared(): global cooldown + duplicate protection. */
-export type RunShared = <T>(key: string, send: () => Promise<ApiResult<T>>) => Promise<ApiResult<T>> | null;
+export type { RunShared } from "./workspaceState";
 
 interface CvAnalyzerProps {
   runShared: RunShared;
   cooldownSeconds: number;
+  /** Shared CV workspace state (upload, analysis). Standalone use keeps its own. */
+  workspace?: CvWorkspaceState;
+  /** Opens the Improve tab (offered on the results). */
+  onImprove?: () => void;
 }
 
 export const CV_REQUEST_KEY = "cv-analyze";
 export const GEMINI_TERMS_URL = "https://ai.google.dev/gemini-api/terms";
-const PAGE_BUDGET_BYTES = Math.floor(CV_LIMITS.maxTotalFileBytes / CV_LIMITS.maxImages);
 
 type Failure = { message: string; code?: string; detail?: string; status: number };
 
-let pageCounter = 0;
-
 /**
- * CV Analyzer page. Privacy: the CV (file data, extracted text, results) lives
- * only in this component's memory. It is never written to localStorage,
+ * CV Analyzer (Analyze tab). Privacy: the CV (file data, extracted text,
+ * results) lives only in memory. It is never written to localStorage,
  * sessionStorage or the app's saved session, and is gone when the tab closes.
  */
-export default function CvAnalyzer({ runShared, cooldownSeconds }: CvAnalyzerProps) {
-  const [upload, setUpload] = useState<CvUpload | null>(null);
-  const [processing, setProcessing] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onImprove }: CvAnalyzerProps) {
+  const own = useCvWorkspaceState();
+  const ws = workspace ?? own;
+  const { cv, jobDescription, setJobDescription } = ws;
+  const upload = cv.upload;
+  const result = ws.analysis?.result ?? null;
   const [consent, setConsent] = useState(false);
-  const [redact, setRedact] = useState(true);
-  const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [result, setResult] = useState<CvAnalysis | null>(null);
   const sending = useRef(false);
   const lastRequest = useRef<ReturnType<typeof buildCvAnalyzeRequest> | null>(null);
+  const lastUpload = useRef(upload);
 
-  // Object URLs (PDF preview, image thumbnails) are released when replaced or on unmount.
-  const urls = useRef<string[]>([]);
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
-  const releaseUrls = (keep: string[] = []) => {
-    urls.current.filter((u) => !keep.includes(u)).forEach((u) => URL.revokeObjectURL(u));
-    urls.current = urls.current.filter((u) => keep.includes(u));
-  };
+  const prepared = cv.prepared;
+  const busy = cv.processing || loading;
 
-  const redaction = useMemo(
-    () => (upload?.kind === "docx" && redact ? redactContactDetails(upload.text) : null),
-    [upload, redact]
-  );
-
-  const prepared: PreparedCv | null = !upload
-    ? null
-    : upload.kind === "docx"
-      ? { kind: "text", text: redaction ? redaction.text : upload.text }
-      : upload.kind === "pdf"
-        ? { kind: "pdf", data: upload.data, bytes: upload.bytes }
-        : { kind: "images", pages: upload.pages.map((p) => ({ data: p.image.data, mimeType: p.image.mimeType, bytes: p.image.bytes })) };
-
-  const busy = processing || loading;
-
-  async function handleFiles(files: File[]) {
+  function handleFiles(files: File[]) {
     if (busy || files.length === 0) return;
-    setUploadError(null);
     setFailure(null);
-    const candidates: CandidateFile[] = await Promise.all(
-      files.map(async (f) => ({ name: f.name, size: f.size, kind: detectKind(f.name, new Uint8Array(await f.slice(0, 16).arrayBuffer())) }))
-    );
-    const current = upload ? { kind: upload.kind === "images" ? ("image" as const) : upload.kind, count: upload.kind === "images" ? upload.pages.length : 1 } : null;
-    const problem = checkSelection(candidates, current);
-    if (problem) return setUploadError(problem);
-
-    const kind = candidates[0].kind;
-    setProcessing(true);
-    try {
-      if (kind === "pdf") {
-        const file = files[0];
-        const previewUrl = URL.createObjectURL(file);
-        releaseUrls();
-        urls.current.push(previewUrl);
-        setUpload({ kind: "pdf", name: file.name, bytes: file.size, data: await blobToBase64(file), previewUrl });
-      } else if (kind === "docx") {
-        const file = files[0];
-        let text = "";
-        try {
-          text = (await extractDocxText(await file.arrayBuffer())).text;
-        } catch {
-          return setUploadError("This DOCX file could not be read. Please check the file, or save it as a PDF and try again.");
-        }
-        if (text.replace(/\s/g, "").length < CV_LIMITS.minTextChars) {
-          return setUploadError("We couldn't find enough text in this DOCX file. If your CV is mostly images, upload it as a PDF or as page images instead.");
-        }
-        releaseUrls();
-        setUpload({ kind: "docx", name: file.name, bytes: file.size, text });
-      } else {
-        const pages: Array<{ id: string; name: string; image: Awaited<ReturnType<typeof prepareImage>> }> = [];
-        for (const file of files) {
-          try {
-            const image = await prepareImage(file, PAGE_BUDGET_BYTES);
-            urls.current.push(image.previewUrl);
-            pages.push({ id: `page-${++pageCounter}`, name: file.name, image });
-          } catch {
-            return setUploadError(`"${file.name}" could not be opened as an image. Please check the file and try again.`);
-          }
-        }
-        setUpload((prev) => {
-          const kept = prev?.kind === "images" ? prev.pages : [];
-          if (prev && prev.kind !== "images") releaseUrls(pages.map((p) => p.image.previewUrl));
-          return { kind: "images", pages: [...kept, ...pages] };
-        });
-      }
-    } finally {
-      setProcessing(false);
-    }
+    void cv.handleFiles(files);
   }
 
   function clearUpload() {
-    releaseUrls();
-    setUpload(null);
-    setUploadError(null);
+    cv.clear();
     setFailure(null);
   }
 
   function startOver() {
     clearUpload();
-    setResult(null);
+    ws.setAnalysis(null);
     setJobDescription("");
     setConsent(false);
     lastRequest.current = null;
@@ -141,7 +67,7 @@ export default function CvAnalyzer({ runShared, cooldownSeconds }: CvAnalyzerPro
 
   async function send(body: ReturnType<typeof buildCvAnalyzeRequest>) {
     if (sending.current) return; // duplicate clicks while a request is starting
-    const pending = runShared<CvAnalysis>(CV_REQUEST_KEY, () => postJSON<CvAnalysis>("/api/cv-analyze", body, "We couldn't analyze your CV. Please try again."));
+    const pending = runShared<CvAnalysis>(CV_REQUEST_KEY, () => postJSON<CvAnalysis>("/api/cv-analyze", body, "We couldn't analyze your CV. Please try again.", { cv: true }));
     if (!pending) return; // shared cooldown: the button already shows the countdown
     sending.current = true;
     setLoading(true);
@@ -149,11 +75,12 @@ export default function CvAnalyzer({ runShared, cooldownSeconds }: CvAnalyzerPro
     try {
       const outcome = await pending;
       if (outcome.ok) {
-        setResult(outcome.data);
+        ws.setAnalysis({ result: outcome.data, upload: lastUpload.current });
         lastRequest.current = null;
         window.scrollTo({ top: 0 });
       } else {
         setFailure({ message: outcome.message, code: outcome.code, detail: outcome.detail, status: outcome.status });
+        if (outcome.code === "daily_quota") ws.setDailyQuotaReached(true); // also stops CV Improver requests
       }
     } finally {
       sending.current = false;
@@ -167,13 +94,16 @@ export default function CvAnalyzer({ runShared, cooldownSeconds }: CvAnalyzerPro
     if (problem) return setFailure({ message: problem, status: 0 });
     const body = buildCvAnalyzeRequest(prepared, { jobDescription });
     lastRequest.current = body;
+    lastUpload.current = upload;
     void send(body);
   }
 
   const coolingDown = cooldownSeconds > 0;
   const canAnalyze = Boolean(prepared) && consent && !busy && !coolingDown;
-  // Retry is offered for temporary problems only (not for input the server rejected).
-  const retryable = failure && lastRequest.current && (failure.status === 0 ? false : failure.status >= 500 || failure.status === 429 || failure.status === 408);
+  // Retry is offered for temporary problems only (not for input the server
+  // rejected, and not when the free daily quota is used up).
+  const retryable = failure && lastRequest.current && failure.code !== "daily_quota" &&
+    (failure.status === 0 ? false : failure.status >= 500 || failure.status === 429 || failure.status === 408);
   const jdLength = jobDescription.trim().length;
 
   return (
@@ -188,27 +118,21 @@ export default function CvAnalyzer({ runShared, cooldownSeconds }: CvAnalyzerPro
       </section>
 
       {result ? (
-        <CvResults analysis={result} onStartOver={startOver} />
+        <CvResults analysis={result} onStartOver={startOver} onImprove={onImprove} />
       ) : (
         <>
           <CvUploadPanel
             upload={upload}
-            processing={processing}
-            error={uploadError}
+            processing={cv.processing}
+            error={cv.error}
             disabled={busy}
-            redact={redact}
-            redaction={redaction}
-            onFiles={(f) => void handleFiles(f)}
-            onRemovePage={(i) => setUpload((prev) => {
-              if (prev?.kind !== "images") return prev;
-              const removed = prev.pages[i];
-              if (removed) { URL.revokeObjectURL(removed.image.previewUrl); urls.current = urls.current.filter((u) => u !== removed.image.previewUrl); }
-              const pages = prev.pages.filter((_, j) => j !== i);
-              return pages.length ? { kind: "images", pages } : null;
-            })}
-            onMovePage={(from, to) => setUpload((prev) => (prev?.kind === "images" ? { kind: "images", pages: moveItem(prev.pages, from, to) } : prev))}
+            redact={cv.redact}
+            redaction={cv.redaction}
+            onFiles={handleFiles}
+            onRemovePage={cv.removePage}
+            onMovePage={cv.movePage}
             onClear={clearUpload}
-            onRedactChange={setRedact}
+            onRedactChange={cv.setRedact}
           />
 
           <section className="cl-card p-6 sm:p-8" aria-labelledby="cv-options-title">

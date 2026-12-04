@@ -21,6 +21,9 @@ function useFetch(mock: Mock) {
 }
 const res = (body: string, status: number, type = "application/json") => new Response(body, { status, headers: { "content-type": type } });
 const FALLBACK = "Failed to generate your learning roadmap.";
+// Stage 5B: same wording as the server (shared free-tier messages).
+const TEMP = "Something went wrong while processing your request. Please try again shortly.";
+const QUOTA_UNKNOWN = "Our free AI capacity is under heavy demand right now. Please try again later.";
 const html = "<!DOCTYPE html><html><body>An error occurred with this application. FUNCTION_INVOCATION_TIMEOUT</body></html>";
 
 const cases: [string, Mock, { ok: boolean; status: number; message?: string; data?: unknown }][] = [
@@ -30,16 +33,16 @@ const cases: [string, Mock, { ok: boolean; status: number; message?: string; dat
   ["200 HTML page -> fallback message", async () => res(html, 200, "text/html"), { ok: false, status: 200, message: FALLBACK }],
   ["400 {error} -> server message kept", async () => res('{"error":"Please enter your name."}', 400), { ok: false, status: 400, message: "Please enter your name." }],
   ["503 {error} -> server message kept", async () => res('{"error":"The AI service is busy right now. Please try again in a moment."}', 503), { ok: false, status: 503, message: "The AI service is busy right now. Please try again in a moment." }],
-  ["504 Vercel HTML (non-JSON) -> friendly timeout", async () => res(html, 504, "text/html"), { ok: false, status: 504, message: "The AI took too long to respond. Please try again." }],
-  ["502 HTML -> busy", async () => res(html, 502, "text/html"), { ok: false, status: 502, message: "The AI service is busy right now. Please try again in a moment." }],
-  ["503 empty body -> busy", async () => res("", 503, "text/plain"), { ok: false, status: 503, message: "The AI service is busy right now. Please try again in a moment." }],
-  ["500 HTML -> generic server message", async () => res(html, 500, "text/html"), { ok: false, status: 500, message: "Something went wrong on our side. Please try again." }],
+  ["504 Vercel HTML (non-JSON) -> temporary message", async () => res(html, 504, "text/html"), { ok: false, status: 504, message: TEMP }],
+  ["502 HTML -> temporary message", async () => res(html, 502, "text/html"), { ok: false, status: 502, message: TEMP }],
+  ["503 empty body -> temporary message", async () => res("", 503, "text/plain"), { ok: false, status: 503, message: TEMP }],
+  ["500 HTML -> temporary message", async () => res(html, 500, "text/html"), { ok: false, status: 500, message: TEMP }],
   ["413 text -> too large", async () => res("Request Entity Too Large", 413, "text/plain"), { ok: false, status: 413, message: "Your details are too long to process. Please shorten them and try again." }],
-  ["429 non-JSON -> rate limited", async () => res("Too Many Requests", 429, "text/plain"), { ok: false, status: 429, message: "Too many requests right now. Please wait a moment and try again." }],
+  ["429 non-JSON -> neutral quota message (category unknown, not guessed)", async () => res("Too Many Requests", 429, "text/plain"), { ok: false, status: 429, message: QUOTA_UNKNOWN }],
   ["404 HTML -> fallback", async () => res(html, 404, "text/html"), { ok: false, status: 404, message: FALLBACK }],
   ["JSON array body -> status/fallback", async () => res("[1,2]", 400), { ok: false, status: 400, message: FALLBACK }],
-  ["error is a number -> status-based", async () => res('{"error":42}', 503), { ok: false, status: 503, message: "The AI service is busy right now. Please try again in a moment." }],
-  ["error is whitespace -> status-based", async () => res('{"error":"   "}', 500), { ok: false, status: 500, message: "Something went wrong on our side. Please try again." }],
+  ["error is a number -> status-based", async () => res('{"error":42}', 503), { ok: false, status: 503, message: TEMP }],
+  ["error is whitespace -> status-based", async () => res('{"error":"   "}', 500), { ok: false, status: 500, message: TEMP }],
   ["network failure (TypeError) -> network message, status 0", async () => { throw new TypeError("Failed to fetch"); }, { ok: false, status: 0, message: "Could not reach CareerLens AI. Please check your connection and try again." }],
   ["body read failure -> network message", async () => ({ ok: true, status: 200, text: async () => { throw new TypeError("network error"); } }) as unknown as Response, { ok: false, status: 0, message: "Could not reach CareerLens AI. Please check your connection and try again." }],
 ];
@@ -69,7 +72,7 @@ check(`client timeout constant is 95000ms (> 75s server budget)`, CLIENT_TIMEOUT
   const r = await postJSON("/api/roadmap", {}, FALLBACK);
   globalThis.setTimeout = realSetTimeout;
   check("hanging request -> aborted at client timeout, friendly timeout message, status 0",
-    aborted && !r.ok && r.status === 0 && r.message === "The request took too long. Please try again.", r);
+    aborted && !r.ok && r.status === 0 && r.message === TEMP, r);
 }
 {
   // Timer is cleared on success: count live timers via clearTimeout spy.

@@ -117,7 +117,7 @@ export default function SidebarNav({
       status: hasRoadmap ? "Ready" : "Step 3",
       completed: hasRoadmap,
     },
-    { id: "cv", label: "CV Analyzer", subtitle: "Score & improve your CV", icon: FileText },
+    { id: "cv", label: "CV Workspace", subtitle: "Analyze & improve your CV", icon: FileText },
   ];
 
   // Mobile drawer (modal): focus moves into it on open and stays inside it

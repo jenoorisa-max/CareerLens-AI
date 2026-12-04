@@ -6,7 +6,7 @@ import DashboardOverview from "./components/DashboardOverview";
 import CareerFinder from "./components/CareerFinder";
 import SkillGapAnalyzer from "./components/SkillGapAnalyzer";
 import LearningRoadmap from "./components/LearningRoadmap";
-import CvAnalyzer from "./features/cv/CvAnalyzer";
+import CvWorkspace from "./features/cv/CvWorkspace";
 import type {
   ActiveTab,
   CareerFinderResponse,
@@ -78,9 +78,10 @@ export default function App() {
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // CV Analyzer: mounted on first visit and then kept mounted (hidden on other
-  // pages), so an uploaded CV and its results survive page switches without
-  // ever being written to the saved session.
+  // CV workspace (Analyze + Improve): mounted on first visit and then kept
+  // mounted (hidden on other pages), so an uploaded CV, its results and
+  // improvements survive page switches without ever being written to the
+  // saved session.
   const [cvOpened, setCvOpened] = useState(activeTab === "cv");
   useEffect(() => {
     if (activeTab === "cv") setCvOpened(true);
@@ -341,7 +342,7 @@ export default function App() {
       : activeTab === "skill-gap"
       ? "Skill Gap Analyzer"
       : activeTab === "cv"
-      ? "CV Analyzer"
+      ? "CV Workspace"
       : "Learning Roadmap";
 
   if (view === "landing") {
@@ -526,7 +527,7 @@ export default function App() {
           )}
           {(cvOpened || activeTab === "cv") && (
             <div hidden={activeTab !== "cv"}>
-              <CvAnalyzer runShared={requests.runShared} cooldownSeconds={cooldownSeconds} />
+              <CvWorkspace runShared={requests.runShared} cooldownSeconds={cooldownSeconds} />
             </div>
           )}
         </main>

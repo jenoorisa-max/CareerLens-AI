@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, CheckCircle2, Info, ListChecks, RotateCcw, ScanText, Sparkles, Target, Type } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, ListChecks, RotateCcw, ScanText, Sparkles, Target, Type, Wand2 } from "lucide-react";
 import type { CvAnalysis, Priority } from "../../types/cv";
 
 const CATEGORY_LABELS: Array<[keyof CvAnalysis["categoryScores"], string]> = [
@@ -69,7 +69,7 @@ function Section({ id, title, icon: Icon, children, note }: { id: string; title:
 
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-ink-muted">{children}</p>;
 
-export default function CvResults({ analysis, onStartOver }: { analysis: CvAnalysis; onStartOver: () => void }) {
+export default function CvResults({ analysis, onStartOver, onImprove }: { analysis: CvAnalysis; onStartOver: () => void; onImprove?: () => void }) {
   const a = analysis;
   const improvements = [...a.improvements].sort((x, y) => PRIORITY_ORDER[x.priority] - PRIORITY_ORDER[y.priority]);
 
@@ -86,10 +86,18 @@ export default function CvResults({ analysis, onStartOver }: { analysis: CvAnaly
               <span className="cl-badge bg-canvas text-ink-muted">Assessed as: {a.candidateStage}</span>
             </div>
             <p className="mt-2 leading-relaxed text-ink">{a.overallSummary}</p>
-            <button type="button" onClick={onStartOver} className="cl-btn cl-btn-secondary mt-4">
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              Analyze another CV
-            </button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {onImprove && (
+                <button type="button" onClick={onImprove} className="cl-btn cl-btn-primary">
+                  <Wand2 className="h-4 w-4" aria-hidden="true" />
+                  Improve this CV's wording
+                </button>
+              )}
+              <button type="button" onClick={onStartOver} className="cl-btn cl-btn-secondary">
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Analyze another CV
+              </button>
+            </div>
           </div>
         </div>
       </section>

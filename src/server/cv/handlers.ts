@@ -16,6 +16,12 @@ export interface CvHandlerResult {
   body: Record<string, unknown>;
 }
 
+/** Safe error body for every CV endpoint: CV wording, plus the 429 reason code. */
+export function cvErrorResult(error: unknown): CvHandlerResult {
+  const { message, status, code } = formatGeminiError(error, { context: "cv" });
+  return { status, body: { error: message, ...(code ? { code } : {}) } };
+}
+
 const UNREADABLE_MESSAGE =
   "We couldn't read your CV clearly enough to analyze it. Please upload a sharper photo, a text-based PDF, or a DOCX file.";
 
@@ -44,7 +50,6 @@ export async function handleCvAnalyze(input: unknown): Promise<CvHandlerResult> 
     const data = sanitizeCvAnalysis(raw, { withJobMatch, sourceText: request.text });
     return { status: 200, body: { data } };
   } catch (error) {
-    const { message, status } = formatGeminiError(error);
-    return { status, body: { error: message } };
+    return cvErrorResult(error);
   }
 }

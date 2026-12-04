@@ -239,7 +239,7 @@ const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
 const sessionSrc = readFileSync(new URL("../../src/lib/session.ts", import.meta.url), "utf8");
 check("the saved session has no CV fields (only the open page name may be 'cv')", !/cv(Upload|Result|Analysis|Text)/i.test(sessionSrc) && /TABS: ActiveTab\[\] = \[[^\]]*"cv"/.test(sessionSrc));
 check("App keeps the CV page mounted (hidden) instead of storing CV data", app.includes('<div hidden={activeTab !== "cv"}>') && app.includes("runShared={requests.runShared}"));
-check("sidebar has a CV Analyzer entry", readFileSync(new URL("../../src/components/SidebarNav.tsx", import.meta.url), "utf8").includes('{ id: "cv", label: "CV Analyzer"'));
+check("sidebar has a CV Workspace entry", readFileSync(new URL("../../src/components/SidebarNav.tsx", import.meta.url), "utf8").includes('{ id: "cv", label: "CV Workspace"'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
