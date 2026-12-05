@@ -105,12 +105,21 @@ console.log("--- persistence (sessionStorage, validated on restore)");
 const now = 1_700_000_000_000;
 const saved = { version: 1, savedAt: now - 1000, skillGapMode: "direct", roadmapMode: "matches", skillGapDraft: { ...sgInput, source: null }, roadmapDraft: { ...rmInput, skillGap: gap, source: "x" },
   skillGap: { input: sgInput, result: gap }, roadmap: { input: rmInput, result: roadmap, basedOnSkillGap: "UX Designer", completed: { 1: true, 9: true, 2: false } } };
-const restored = T.parseTools(JSON.parse(JSON.stringify(saved)), true, now);
+const restored = T.parseTools(JSON.parse(JSON.stringify(saved)), true);
 check("valid state restored (results, drafts, modes)", restored?.skillGap?.result.careerTitle === "UX Designer" && restored?.roadmap?.result.stages.length === 4 && restored?.roadmapMode === "matches" && restored?.roadmapDraft.skillGap?.careerTitle === "UX Designer", restored);
 check("completed stages keep only real stage numbers set to true", JSON.stringify(restored?.roadmap?.completed) === JSON.stringify({ 1: true }), restored?.roadmap?.completed);
-check("expired, future or wrong-version state discarded",
-  T.parseTools({ ...saved, savedAt: now - T.TOOLS_MAX_AGE_MS - 1 }, true, now) === null && T.parseTools({ ...saved, savedAt: now + 3_600_000 }, true, now) === null && T.parseTools({ ...saved, version: 2 }, true, now) === null, null);
-const tampered = T.parseTools({ ...saved, skillGap: { input: sgInput, result: { careerTitle: "x" } }, roadmap: { input: { goal: "" }, result: roadmap }, skillGapDraft: { experienceLevel: "Hacker", targetRole: 5 } }, false, now);
+{
+  // No automatic expiry: only the tab closing removes saved tool data.
+  const YEAR = 365 * 24 * 60 * 60 * 1000;
+  const same = (s: unknown) => JSON.stringify(s) === JSON.stringify(restored);
+  check("no expiry: state saved a year ago, 25 hours ago or with a future savedAt (clock change) is restored",
+    same(T.parseTools({ ...saved, savedAt: Date.now() - YEAR }, true)) && same(T.parseTools({ ...saved, savedAt: Date.now() - 25 * 3_600_000 }, true)) &&
+    same(T.parseTools({ ...saved, savedAt: Date.now() + YEAR }, true)), null);
+  check("tools module no longer exports a max-age limit", !("TOOLS_MAX_AGE_MS" in T), null);
+}
+check("wrong-version state or a savedAt that is not a number discarded (format checks kept)",
+  T.parseTools({ ...saved, version: 2 }, true) === null && T.parseTools({ ...saved, savedAt: "x" }, true) === null && T.parseTools({ ...saved, savedAt: undefined }, true) === null, null);
+const tampered = T.parseTools({ ...saved, skillGap: { input: sgInput, result: { careerTitle: "x" } }, roadmap: { input: { goal: "" }, result: roadmap }, skillGapDraft: { experienceLevel: "Hacker", targetRole: 5 } }, false);
 check("malformed results dropped and unknown draft values reset (never trusted)",
   tampered?.skillGap === null && tampered?.roadmap === null && tampered?.skillGapDraft.experienceLevel === "" && tampered?.skillGapDraft.targetRole === "", tampered);
 check("separate storage key from the Career Finder session", T.TOOLS_STORAGE_KEY === "careerlens:tools:v1", null);
@@ -123,8 +132,29 @@ check("separate storage key from the Career Finder session", T.TOOLS_STORAGE_KEY
   T.saveTools(T.clearSkillGapTool(filled), now);
   const after = store.get(T.TOOLS_STORAGE_KEY) ?? "";
   check("saved entry: job description present before clearing, gone after; roadmap still saved",
-    before.includes("SECRET JD") && !after.includes("SECRET JD") && T.loadTools(true, now).roadmap?.input.goal === rmInput.goal && T.loadTools(true, now).skillGap === null, null);
+    before.includes("SECRET JD") && !after.includes("SECRET JD") && T.loadTools(true).roadmap?.input.goal === rmInput.goal && T.loadTools(true).skillGap === null, null);
+
+  // Half-typed skill text (typed in a form, not yet added as a tag).
+  const typing = { ...filled, pendingSkills: { skillGap: "HALF SG", roadmap: "HALF RM" } };
+  T.saveTools(typing, now);
+  check("half-typed skill text saved for both forms and restored after a reload",
+    JSON.stringify(T.loadTools(true).pendingSkills) === JSON.stringify({ skillGap: "HALF SG", roadmap: "HALF RM" }), T.loadTools(true).pendingSkills);
+  T.saveTools(T.clearSkillGapTool(typing), now);
+  check("Clear (skill gap) removes only the skill gap's half-typed text; the roadmap's stays",
+    JSON.stringify(T.loadTools(true).pendingSkills) === JSON.stringify({ skillGap: "", roadmap: "HALF RM" }) && !(store.get(T.TOOLS_STORAGE_KEY) ?? "").includes("HALF SG"), T.loadTools(true).pendingSkills);
+  T.saveTools(T.clearRoadmapTool(typing), now);
+  check("Clear (roadmap) removes only the roadmap's half-typed text; the skill gap's stays",
+    JSON.stringify(T.loadTools(true).pendingSkills) === JSON.stringify({ skillGap: "HALF SG", roadmap: "" }) && !(store.get(T.TOOLS_STORAGE_KEY) ?? "").includes("HALF RM"), T.loadTools(true).pendingSkills);
   delete (globalThis as any).sessionStorage;
+}
+check("new state starts with no half-typed text", JSON.stringify(T.initialTools(false).pendingSkills) === JSON.stringify({ skillGap: "", roadmap: "" }), null);
+check("data saved before the field existed restores with empty half-typed text (compatible)",
+  JSON.stringify(restored?.pendingSkills) === JSON.stringify({ skillGap: "", roadmap: "" }) && !("pendingSkills" in saved), restored?.pendingSkills);
+{
+  const odd = T.parseTools({ ...saved, pendingSkills: { skillGap: 42, roadmap: "r".repeat(5000) } }, true);
+  check("half-typed text: wrong type becomes empty, long text clipped", odd?.pendingSkills.skillGap === "" && odd?.pendingSkills.roadmap.length === T.PENDING_SKILL_TEXT_MAX, odd?.pendingSkills);
+  check("half-typed text: not an object -> empty, rest of the state still restored",
+    JSON.stringify(T.parseTools({ ...saved, pendingSkills: "x" }, true)?.pendingSkills) === JSON.stringify({ skillGap: "", roadmap: "" }) && T.parseTools({ ...saved, pendingSkills: "x" }, true)?.skillGap !== null, null);
 }
 
 console.log("--- practice projects (only well-formed items shown)");

@@ -86,5 +86,27 @@ const src = ["LearningRoadmap.tsx", "RoadmapResults.tsx", "DirectRoadmap.tsx"].m
 check("uses design-system classes", ["cl-card", "cl-btn-primary", "cl-btn-secondary", "cl-eyebrow", "cl-badge"].every((c) => src.includes(c)), null);
 check("no legacy palette colours left", !/#5B21B6|#4C1D95|#E8E1F8|#F3EEFF|#FAF8FF|#18132A|#EFEAF9|#DDD3F6|#DDD6FE|#EDE9FE|bslate-/i.test(src), src.match(/#[0-9A-F]{6}|slate-\d+/gi));
 
+console.log("--- not generated yet (restored page): explicit Generate Roadmap button, nothing sent by itself");
+{
+  const ng = render({ onGenerate: noop });
+  check("selected career, no roadmap, not loading/failed -> 'not generated yet' card with a 'Generate Roadmap' button",
+    ng.includes('data-testid="rm-not-generated"') && /<button[^>]*aria-label="Generate Roadmap for Career 1"[^>]*>Generate Roadmap<\/button>/.test(ng) &&
+    text(ng).includes("Your learning roadmap for Career 1 hasn't been generated yet."), text(ng));
+  const cool = render({ onGenerate: noop, cooldownSeconds: 9 });
+  check("during the cooldown: Generate Roadmap disabled and the wait explained (linked by aria-describedby)",
+    /<button[^>]*disabled=""[^>]*aria-describedby="rm-not-generated-wait"[^>]*>Generate Roadmap<\/button>/.test(cool) && text(cool).includes("You can generate it in 9s"), null);
+  check("card hidden when a roadmap exists, while loading, after a failure, or with no career selected",
+    [render({ onGenerate: noop, roadmap }), render({ onGenerate: noop, isLoading: true }), render({ onGenerate: noop, hasFailed: true }), render({ onGenerate: noop, selectedCareer: null })]
+      .every((h) => !h.includes("rm-not-generated")), null);
+  check("failed state unchanged: still the 'didn't complete' alert, no Generate card", render({ onGenerate: noop, hasFailed: true }).includes("This roadmap didn&#x27;t complete"), null);
+  let clicked = 0;
+  const el = LR({ profile, careers, selectedCareer: careers[0], roadmap: null, isLoading: false, onSelectCareerForRoadmap: noop, onGenerate: () => clicked++ });
+  const find = (n: any): any => !n || typeof n !== "object" ? null : n.props?.["data-testid"] === "rm-not-generated" ? n : [].concat(n.props?.children ?? []).map(find).find(Boolean) ?? null;
+  const card = find(el);
+  const button = [].concat(card?.props?.children ?? []).find((c: any) => c?.type === "button") as any;
+  button?.props?.onClick();
+  check("the Generate Roadmap button calls onGenerate (the normal request) exactly once", clicked === 1, clicked);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

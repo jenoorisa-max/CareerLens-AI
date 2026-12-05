@@ -23,6 +23,7 @@ import type {
 import { clampPercent, padNumber } from "../lib/format";
 import { mergeTags, type TagKind } from "../lib/tags";
 import { PROFILE_LIMITS, validateProfile } from "../shared/profile";
+import { loadFinderDraft, saveFinderDraft, type FinderDraft } from "../lib/finderDraft";
 
 /** Maps a validation message (unchanged wording) to the field it is about. */
 function fieldForError(message: string | null): string | null {
@@ -95,22 +96,37 @@ export default function CareerFinder({
   onSelectForSkillGap,
   onSelectForRoadmap,
 }: CareerFinderProps) {
-  const [name, setName] = useState(initialProfile?.name ?? "");
+  // Unsubmitted form saved in this tab (src/lib/finderDraft.ts) wins over the
+  // profile: it is what the user last typed. Read once, when the form opens.
+  const [savedDraft] = useState<FinderDraft | null>(() => loadFinderDraft());
+  const [name, setName] = useState(savedDraft?.name ?? initialProfile?.name ?? "");
   const [educationLevel, setEducationLevel] = useState(
-    initialProfile?.educationLevel ?? "Undergraduate (Bachelor's)"
+    savedDraft?.educationLevel || initialProfile?.educationLevel || "Undergraduate (Bachelor's)"
   );
   const [fieldOfStudy, setFieldOfStudy] = useState(
-    initialProfile?.fieldOfStudy ?? ""
+    savedDraft?.fieldOfStudy ?? initialProfile?.fieldOfStudy ?? ""
   );
-  const [skills, setSkills] = useState<string[]>(initialProfile?.skills ?? []);
-  const [skillInput, setSkillInput] = useState("");
+  const [skills, setSkills] = useState<string[]>(savedDraft?.skills ?? initialProfile?.skills ?? []);
+  const [skillInput, setSkillInput] = useState(savedDraft?.skillInput ?? "");
   const [interests, setInterests] = useState<string[]>(
-    initialProfile?.interests ?? []
+    savedDraft?.interests ?? initialProfile?.interests ?? []
   );
-  const [interestInput, setInterestInput] = useState("");
+  const [interestInput, setInterestInput] = useState(savedDraft?.interestInput ?? "");
   const [careerGoals, setCareerGoals] = useState(
-    initialProfile?.careerGoals ?? ""
+    savedDraft?.careerGoals ?? initialProfile?.careerGoals ?? ""
   );
+
+  // Save every change as it happens (typing, selections, tags, half-typed tag
+  // text). Opening the form never writes a draft: saving starts with the first
+  // change from the values it opened with, and then covers every later change.
+  const currentDraft: FinderDraft = { name, educationLevel, fieldOfStudy, skills, skillInput, interests, interestInput, careerGoals };
+  const openedWith = useRef(JSON.stringify(currentDraft));
+  const edited = useRef(false);
+  useEffect(() => {
+    if (!edited.current && JSON.stringify(currentDraft) === openedWith.current) return;
+    edited.current = true;
+    saveFinderDraft(currentDraft);
+  }, [name, educationLevel, fieldOfStudy, skills, skillInput, interests, interestInput, careerGoals]);
   const [validationError, setValidationError] = useState<string | null>(null);
   // Tag-limit errors are shown under the field they belong to.
   const [tagError, setTagError] = useState<{ kind: TagKind; message: string } | null>(null);

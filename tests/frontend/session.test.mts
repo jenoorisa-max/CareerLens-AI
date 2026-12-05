@@ -22,20 +22,25 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 console.log("--- save / load / clear");
 S.saveSession(session, NOW);
-const loaded = S.loadSession(NOW + 1000);
+const loaded = S.loadSession();
 check("round trip restores profile, careers, selection, tab, skill gaps, roadmaps, progress", eq(loaded, session), loaded);
 check("stored under careerlens:session:v1 with version + savedAt", JSON.parse(mem.get(S.SESSION_STORAGE_KEY)!).version === 1 && JSON.parse(mem.get(S.SESSION_STORAGE_KEY)!).savedAt === NOW, null);
 S.clearSession();
-check("clearSession removes it; load -> null", !mem.has(S.SESSION_STORAGE_KEY) && S.loadSession(NOW) === null, null);
+check("clearSession removes it; load -> null", !mem.has(S.SESSION_STORAGE_KEY) && S.loadSession() === null, null);
 
-console.log("--- invalid / outdated data is dropped safely");
-const load = (raw: unknown, now = NOW) => { mem.set(S.SESSION_STORAGE_KEY, typeof raw === "string" ? raw : JSON.stringify(raw)); return S.loadSession(now); };
+console.log("--- no automatic expiry (the tab closing is what removes the data)");
+const load = (raw: unknown) => { mem.set(S.SESSION_STORAGE_KEY, typeof raw === "string" ? raw : JSON.stringify(raw)); return S.loadSession(); };
+const YEAR = 365 * 24 * 60 * 60 * 1000;
+const old = load(snap({ savedAt: Date.now() - YEAR }));
+check("saved a year ago -> fully restored and kept in storage", eq(old, session) && mem.has(S.SESSION_STORAGE_KEY), old);
+check("saved 25 hours ago (past the old 24h limit) -> restored", eq(load(snap({ savedAt: Date.now() - 25 * 60 * 60 * 1000 })), session), null);
+check("savedAt in the future (device clock changed) -> restored", eq(load(snap({ savedAt: Date.now() + YEAR })), session), null);
+check("session module no longer exports a max-age limit", !("SESSION_MAX_AGE_MS" in S), Object.keys(S));
+
+console.log("--- invalid data is dropped safely");
 check("corrupt JSON -> null (no throw)", load("{not json") === null, null);
 check("wrong version -> null, and removed from storage", load(snap({ version: 2 })) === null && !mem.has(S.SESSION_STORAGE_KEY), null);
-check("older than 24h -> null", load(snap(), NOW + S.SESSION_MAX_AGE_MS + 1) === null, null);
-check("exactly 24h old -> still restored", load(snap(), NOW + S.SESSION_MAX_AGE_MS) !== null, null);
-check("savedAt far in the future -> null", load(snap({ savedAt: NOW + 3_600_000 })) === null, null);
-check("savedAt missing / not a number -> null", load(snap({ savedAt: "x" })) === null, null);
+check("savedAt missing / not a number -> null (format check kept)", load(snap({ savedAt: "x" })) === null && load(snap({ savedAt: undefined })) === null, null);
 check("invalid profile (no name) -> null", load(snap({ profile: { ...profile, name: "" } })) === null, null);
 check("profile over server limits (name 101 chars) -> null", load(snap({ profile: { ...profile, name: "a".repeat(101) } })) === null, null);
 check("career results wrong shape -> null", load(snap({ careerResults: { profileSummary: "s", careers: [{ title: 1 }] } })) === null, null);
@@ -54,9 +59,9 @@ console.log("--- storage failures never break the app");
 let threw = false;
 try { S.saveSession(session, NOW); S.clearSession(); } catch { threw = true; }
 check("save/clear with failing storage (quota, private mode) do not throw", !threw, null);
-check("load with failing storage -> null", S.loadSession(NOW) === null, null);
+check("load with failing storage -> null", S.loadSession() === null, null);
 delete (globalThis as any).sessionStorage;
-check("no sessionStorage at all -> null, no throw", S.loadSession(NOW) === null, null);
+check("no sessionStorage at all -> null, no throw", S.loadSession() === null, null);
 (globalThis as any).sessionStorage = storage;
 
 console.log("--- validator move");

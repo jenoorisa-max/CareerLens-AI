@@ -5,7 +5,7 @@
 //
 // Stored in sessionStorage under its own key, separate from the Career Finder
 // assessment (src/lib/session.ts): per browser tab, cleared when the tab is
-// closed, never sent to a server except as the user's own request.
+// closed (no time limit), never sent to a server except as the user's own request.
 import {
   EXPERIENCE_LEVELS,
   LEARNING_STYLES,
@@ -67,7 +67,18 @@ export interface ToolsState {
   roadmapDraft: RoadmapDraft;
   skillGap: DirectSkillGap | null;
   roadmap: DirectRoadmap | null;
+  /** Skill text typed in each form but not yet added as a tag. */
+  pendingSkills: PendingSkills;
 }
+
+export interface PendingSkills {
+  skillGap: string;
+  roadmap: string;
+}
+
+export const EMPTY_PENDING_SKILLS: PendingSkills = { skillGap: "", roadmap: "" };
+/** Half-typed skill text kept on restore (it may be a comma-separated list). */
+export const PENDING_SKILL_TEXT_MAX = 1000;
 
 export const EMPTY_SKILL_GAP_DRAFT: SkillGapDraft = {
   targetRole: "", currentSkills: [], experienceLevel: "", background: "", jobDescription: "", source: null,
@@ -85,6 +96,7 @@ export function initialTools(hasAssessment: boolean): ToolsState {
     skillGapMode: mode, roadmapMode: mode,
     skillGapDraft: EMPTY_SKILL_GAP_DRAFT, roadmapDraft: EMPTY_ROADMAP_DRAFT,
     skillGap: null, roadmap: null,
+    pendingSkills: EMPTY_PENDING_SKILLS,
   };
 }
 
@@ -110,11 +122,11 @@ export function roadmapRequest(input: RoadmapInput, skillGap: SkillGapAnalysis |
 
 /** Empties one tool: its form (including any pasted job description) and its result. */
 export function clearSkillGapTool(state: ToolsState): ToolsState {
-  return { ...state, skillGapDraft: EMPTY_SKILL_GAP_DRAFT, skillGap: null };
+  return { ...state, skillGapDraft: EMPTY_SKILL_GAP_DRAFT, skillGap: null, pendingSkills: { ...state.pendingSkills, skillGap: "" } };
 }
 
 export function clearRoadmapTool(state: ToolsState): ToolsState {
-  return { ...state, roadmapDraft: EMPTY_ROADMAP_DRAFT, roadmap: null };
+  return { ...state, roadmapDraft: EMPTY_ROADMAP_DRAFT, roadmap: null, pendingSkills: { ...state.pendingSkills, roadmap: "" } };
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +229,6 @@ export function roadmapDraftFromSkillGap(gap: SkillGapAnalysis, input: SkillGapI
 // ---------------------------------------------------------------------------
 
 export const TOOLS_STORAGE_KEY = "careerlens:tools:v1";
-export const TOOLS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -278,10 +289,10 @@ function parseDirectRoadmap(v: unknown): DirectRoadmap | null {
 }
 
 /** Restores saved tool state; anything invalid is dropped (never trusted). */
-export function parseTools(raw: unknown, hasAssessment: boolean, now: number = Date.now()): ToolsState | null {
+export function parseTools(raw: unknown, hasAssessment: boolean): ToolsState | null {
   if (!isRec(raw) || raw.version !== 1) return null;
-  const savedAt = Number(raw.savedAt);
-  if (!Number.isFinite(savedAt) || savedAt > now + 60_000 || now - savedAt > TOOLS_MAX_AGE_MS) return null;
+  // Format check only (the app always writes it): saved data never expires.
+  if (!Number.isFinite(Number(raw.savedAt))) return null;
   const fallback = initialTools(hasAssessment);
   return {
     skillGapMode: mode(raw.skillGapMode, fallback.skillGapMode),
@@ -290,14 +301,19 @@ export function parseTools(raw: unknown, hasAssessment: boolean, now: number = D
     roadmapDraft: parseRoadmapDraft(raw.roadmapDraft),
     skillGap: parseDirectSkillGap(raw.skillGap),
     roadmap: parseDirectRoadmap(raw.roadmap),
+    // Optional: data saved before this field existed restores with empty text.
+    pendingSkills: {
+      skillGap: str(isRec(raw.pendingSkills) ? raw.pendingSkills.skillGap : "", PENDING_SKILL_TEXT_MAX),
+      roadmap: str(isRec(raw.pendingSkills) ? raw.pendingSkills.roadmap : "", PENDING_SKILL_TEXT_MAX),
+    },
   };
 }
 
-export function loadTools(hasAssessment: boolean, now: number = Date.now()): ToolsState {
+export function loadTools(hasAssessment: boolean): ToolsState {
   try {
     const raw = sessionStorage.getItem(TOOLS_STORAGE_KEY);
     if (raw) {
-      const parsed = parseTools(JSON.parse(raw), hasAssessment, now);
+      const parsed = parseTools(JSON.parse(raw), hasAssessment);
       if (parsed) return parsed;
       sessionStorage.removeItem(TOOLS_STORAGE_KEY);
     }

@@ -80,6 +80,11 @@ try {
   await type("#sg-skills", "Sketching");
   await nav("Dashboard"); await nav("Skill Gap Analyzer");
   check("typed (not yet added) skill and the whole form survive switching pages", (await value("#sg-skills")) === "Sketching" && (await value("#sg-target-role")) === "UX Designer" && (await value("#sg-job")) === "Must know prototyping.");
+  const beforeReload = api.length;
+  await reload(); await nav("Skill Gap Analyzer");
+  check("…and survive a REFRESH (half-typed skill saved in careerlens:tools:v1), with no request",
+    (await value("#sg-skills")) === "Sketching" && (await value("#sg-target-role")) === "UX Designer" && (await value("#sg-job")) === "Must know prototyping." &&
+    (await js(`JSON.parse(sessionStorage.getItem('careerlens:tools:v1')).pendingSkills.skillGap`)) === "Sketching" && api.length === beforeReload, api.slice(beforeReload));
   await js(`(() => { const b = ${btn("Analyze skill gap")}; b.click(); b.click(); })()`);
   await waitFor(`document.querySelector('[role=status]')?.innerText.includes('Analyzing your skill gap for UX Designer')`, 5000, "loading");
   check("loading: submit and clear disabled", (await js(`${btn("Analyzing...")}?.disabled === true`)) && (await js(`document.querySelector('[data-testid="sg-clear"]').disabled`)));
@@ -202,9 +207,15 @@ try {
     !afterSgClear.includes("Must know prototyping.") && !afterSgClear.includes("Sketching") && afterSgClear.includes("Mock Career 1"), afterSgClear.slice(0, 200));
   await reload(); await nav("Skill Gap Analyzer");
   check("cleared skill gap stays cleared after a reload", (await value("#sg-target-role")) === "" && !(await text("Mock practice project")));
+  await type("#sg-skills", "Half SG skill");
   await nav("Learning Roadmap");
+  await type("#rm-skills", "Half RM skill");
+  await reload(); await nav("Learning Roadmap");
+  check("half-typed roadmap skill survives a REFRESH", (await value("#rm-skills")) === "Half RM skill", await value("#rm-skills"));
   await js(`document.querySelector('[data-testid="rm-clear"]').click()`); await sleep(300);
   const afterRmClear = await stored();
+  check("Clear (roadmap) removes the roadmap's half-typed skill only; the Skill Gap's stays (screen and sessionStorage)",
+    (await value("#rm-skills")) === "" && !afterRmClear.includes("Half RM skill") && afterRmClear.includes("Half SG skill"), afterRmClear.slice(0, 200));
   check("Clear (roadmap): form, attached analysis, roadmap and progress gone (screen and sessionStorage)",
     (await value("#rm-goal")) === "" && (await value("#rm-context")) === "" && !(await has('[data-testid="rm-attached-gap"]')) && (await has('[data-testid="rm-direct-empty"]')) &&
     !afterRmClear.includes("I study full-time.") && !afterRmClear.includes("Mock Career 1"), afterRmClear.slice(0, 200));

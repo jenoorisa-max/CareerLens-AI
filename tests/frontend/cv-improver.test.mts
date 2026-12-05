@@ -16,6 +16,7 @@ const CvSuggestions = (await import(`${root}/src/features/cv/CvSuggestions.tsx`)
 const CvContentEditor = (await import(`${root}/src/features/cv/CvContentEditor.tsx`)).default;
 const CvResults = (await import(`${root}/src/features/cv/CvResults.tsx`)).default;
 const CvAnalyzer = (await import(`${root}/src/features/cv/CvAnalyzer.tsx`)).default;
+const { uploadIdOf } = await import(`${root}/src/features/cv/cvSession.ts`);
 
 let pass = 0, fail = 0;
 const check = (l: string, ok: boolean, d?: unknown) => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${l}${ok ? "" : "  -> " + JSON.stringify(d)?.slice(0, 400)}`); };
@@ -189,7 +190,7 @@ const upload = { kind: "pdf", name: "my-cv.pdf", bytes: 2000, data: "x", preview
 const analysisResult = { weakDescriptions: [], improvements: [{ priority: "High", action: "Quantify", reason: "r" }], keywords: { present: [], missing: [] } };
 const fakeWs = (analysedUpload: any) => ({
   cv: { upload, processing: false, error: null, redact: true, redaction: null, prepared: { kind: "pdf", data: "x", bytes: 2000 }, handleFiles: async () => {}, removePage: noop, movePage: noop, clear: noop, setRedact: noop },
-  analysis: { result: analysisResult, upload: analysedUpload }, setAnalysis: noop, jobDescription: "", setJobDescription: noop,
+  analysis: { result: analysisResult, uploadId: uploadIdOf(analysedUpload) }, setAnalysis: noop, jobDescription: "", setJobDescription: noop,
 });
 const reused = text(renderToStaticMarkup(h(CvImprover, { runShared: () => null, cooldownSeconds: 0, workspace: fakeWs(upload) })));
 check("reuses the CV uploaded in Analyze (no second upload) and says its analysis will be used",
@@ -235,7 +236,8 @@ console.log("--- scope and privacy");
 const cvDir = new URL("../../src/features/cv/", import.meta.url);
 const sources = readdirSync(cvDir, { recursive: true }).filter((p: any) => /\.(ts|tsx)$/.test(String(p)))
   .map((p: any) => readFileSync(new URL(String(p).replace(/\\/g, "/"), cvDir), "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-check("no persistent storage in CV code (memory only)", !/localStorage|sessionStorage|indexedDB/.test(sources));
+check("no permanent storage in CV code: never localStorage or IndexedDB; sessionStorage only through cvSession.ts (and cvPage.ts's read-only page check)",
+  !/localStorage|indexedDB/.test(sources) && (sources.match(/sessionStorage/g) ?? []).length === ["cvSession.ts", "cvPage.ts"].reduce((n, f) => n + (readFileSync(new URL(f, cvDir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").match(/sessionStorage/g) ?? []).length, 0));
 check("PDF (Stage 5C): jsPDF only loaded on demand in lib/pdf.ts, never statically imported", (sources.match(/jspdf/gi) ?? []).length >= 1 && !/^import [^;]*from "jspdf"/m.test(sources));
 check("only the existing CV endpoints are called", [...sources.matchAll(/"\/api\/[a-z-]+"/g)].map((m) => m[0]).every((u) => ['"/api/cv-analyze"', '"/api/cv-extract"', '"/api/cv-improve"'].includes(u)));
 const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
@@ -269,7 +271,7 @@ console.log("--- before/after comparison (read-only)");
   check("comparison is read-only (no buttons, inputs or decisions)", !/<button|<input|<textarea/.test(view));
   const src = readFileSync(new URL("../../src/features/cv/CvImprover.tsx", import.meta.url), "utf8");
   check("Improver: 'Updated CV' stays the default view; compare is an extra toggle; line-by-line review unchanged",
-    src.includes('useState<"updated" | "compare">("updated")') && src.includes('"Compare before and after"') && src.includes("<CvSuggestions document={suggestions.document}"));
+    src.includes('useState<"updated" | "compare">(() => saved?.finalView ?? "updated")') && src.includes('"Compare before and after"') && src.includes("<CvSuggestions document={suggestions.document}"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

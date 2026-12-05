@@ -183,8 +183,11 @@ try {
   check("PDF section: no horizontal overflow at 1440/1024/768/390/360", true);
   await viewport(1280);
   check("details form fields labelled", await js(`['name','headline','email','phone','location','links'].every(k => document.getElementById('cv-pdf-' + k)?.labels?.length === 1)`));
-  const stored = await js(`JSON.stringify([Object.keys(sessionStorage).map(k => sessionStorage.getItem(k)), Object.keys(localStorage).map(k => localStorage.getItem(k))])`);
-  check("no CV content, details or PDF in browser storage", !/Amina|amina@|attendance|Tested feature|%PDF/i.test(stored), stored.slice(0, 200));
+  await sleep(450); // saved about 300 ms after a change
+  const stored = JSON.parse(await js(`JSON.stringify({ cv: sessionStorage.getItem('careerlens:cv:v1') ?? '', other: Object.keys(sessionStorage).filter(k => k !== 'careerlens:cv:v1').map(k => sessionStorage.getItem(k)).join(' | '), l: Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join(' | ') })`));
+  check("CV content and the PDF details kept only under careerlens:cv:v1; nothing in other keys or in localStorage",
+    stored.cv.includes("amina@example.com") && !/Amina|amina@|attendance|Tested feature|%PDF/i.test(stored.other + stored.l), { other: stored.other.slice(0, 200), l: stored.l.slice(0, 200) });
+  check("the PDF itself (preview or download) is never saved", !/%PDF|blob:|JVBERi/.test(stored.cv), stored.cv.slice(0, 300));
   check("the student's contact details were never sent to the server", api.every((a) => a.path !== "/api/cv-pdf") && (await (async () => {
     for (const a of api) { const body = (await send("Network.getRequestPostData", { requestId: a.id })).result?.postData ?? ""; if (body.includes("amina@example.com") || body.includes("Computer Science Student")) return false; }
     return true;

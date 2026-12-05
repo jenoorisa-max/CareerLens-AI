@@ -96,5 +96,27 @@ const src = ["SkillGapAnalyzer.tsx", "SkillGapResults.tsx", "DirectSkillGap.tsx"
 check("uses design-system classes (cl-card, cl-btn, cl-eyebrow)", ["cl-card", "cl-btn-primary", "cl-btn-secondary", "cl-eyebrow"].every((c) => src.includes(c)), null);
 check("no legacy palette colours left", !/#5B21B6|#4C1D95|#E8E1F8|#F3EEFF|#FAF8FF|#18132A|#EFEAF9|#DDD3F6|slate-/i.test(src), src.match(/#5B21B6|#4C1D95|#E8E1F8|#F3EEFF|#FAF8FF|#18132A|#EFEAF9|#DDD3F6|slate-\d+/gi));
 
+console.log("--- not generated yet (restored page): explicit Analyze button, nothing sent by itself");
+{
+  const ng = render({ onGenerate: noop });
+  check("selected career, no result, not loading/failed -> 'not generated yet' card with an 'Analyze' button",
+    ng.includes('data-testid="sg-not-generated"') && /<button[^>]*aria-label="Analyze skill gap for Career 1"[^>]*>Analyze<\/button>/.test(ng) &&
+    text(ng).includes("Your skill gap analysis for Career 1 hasn't been generated yet."), text(ng));
+  const cool = render({ onGenerate: noop, cooldownSeconds: 9 });
+  check("during the cooldown: Analyze disabled and the wait explained (linked by aria-describedby)",
+    /<button[^>]*disabled=""[^>]*aria-describedby="sg-not-generated-wait"[^>]*>Analyze<\/button>/.test(cool) && text(cool).includes("You can analyze in 9s"), null);
+  check("card hidden when a result exists, while loading, after a failure, or with no career selected",
+    [render({ onGenerate: noop, analysis }), render({ onGenerate: noop, isLoading: true }), render({ onGenerate: noop, hasFailed: true }), render({ onGenerate: noop, selectedCareer: null })]
+      .every((h) => !h.includes("sg-not-generated")), null);
+  check("failed state unchanged: still the 'didn't complete' alert, no Analyze card", render({ onGenerate: noop, hasFailed: true }).includes("This analysis didn&#x27;t complete"), null);
+  let clicked = 0;
+  const el = SG({ profile, careers, selectedCareer: careers[0], analysis: null, isLoading: false, onSelectCareer: noop, onGoToRoadmap: noop, onGoToFinder: noop, onGenerate: () => clicked++ });
+  const find = (n: any): any => !n || typeof n !== "object" ? null : n.props?.["data-testid"] === "sg-not-generated" ? n : [].concat(n.props?.children ?? []).map(find).find(Boolean) ?? null;
+  const card = find(el);
+  const button = [].concat(card?.props?.children ?? []).find((c: any) => c?.type === "button") as any;
+  button?.props?.onClick();
+  check("the Analyze button calls onGenerate (the normal request) exactly once", clicked === 1, clicked);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

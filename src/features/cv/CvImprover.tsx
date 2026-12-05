@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle, ClipboardCopy, ExternalLink, FileCheck2, Info, ListChecks, Loader2, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Target, Users, Wand2,
+  AlertCircle, ClipboardCopy, ExternalLink, FileCheck2, FileUp, Info, ListChecks, Loader2, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Target, Users, Wand2,
 } from "lucide-react";
 import CvUploadPanel from "./CvUploadPanel";
 import CvContentEditor from "./CvContentEditor";
@@ -16,13 +16,13 @@ import { useCvWorkspaceState, type CvWorkspaceState, type RunShared } from "./wo
 import { CV_DOCUMENT_LIMITS } from "../../shared/cvDocument";
 import { CV_LIMITS } from "../../shared/cvLimits";
 import { postJSON } from "../../lib/api";
-import type { CvUpload } from "./CvUploadPanel";
 import type { CvAnalyzeRequest } from "../../types/cv";
 import type { CvDocument, CvImprovementResult } from "../../types/cvDocument";
 import { SECTION_LABELS } from "./CvContentEditor";
 import CvPdfPanel from "./CvPdfPanel";
 import CvCompare from "./CvCompare";
 import { EMPTY_CONTACT, type CvContact } from "./lib/pdf";
+import { CV_KEPT_IN_TAB_TEXT, uploadIdOf, type SavedImprover } from "./cvSession";
 
 /** Same wording as the server's daily-quota message. */
 export const DAILY_LIMIT_MESSAGE = "Our free AI capacity has reached its limit for today. Please come back tomorrow and try again. Thank you for your patience!";
@@ -39,8 +39,8 @@ interface Extraction {
   unverified: Set<string>;
   verified: boolean;
   removedContactDetails: number;
-  /** The upload it was read from (identity). */
-  source: CvUpload | null;
+  /** Random id of the upload it was read from. */
+  sourceId: string | null;
   sourceName: string;
 }
 
@@ -92,34 +92,52 @@ function StepHeading({ id, icon: Icon, title, text, headingRef }: { id: string; 
  * the same CV, its analysis. Flow: read the CV into editable sections → the
  * student checks/corrects them → suggestions for descriptions, bullets and
  * the summary → the student decides on every suggestion.
- * Privacy: everything stays in memory; nothing is persisted.
+ * Privacy: the file stays in memory only. In the CV Workspace the content,
+ * suggestions, decisions, open edits, target role and contact details are kept
+ * in this browser tab (see cvSession.ts); consent and the "I've checked this
+ * content" tick are never restored, and restoring never sends anything.
  */
 export default function CvImprover({ runShared, cooldownSeconds, workspace, onAnalyze }: CvImproverProps) {
   const own = useCvWorkspaceState();
   const ws = workspace ?? own;
   const { cv } = ws;
   const upload = cv.upload;
+  // Work restored after a refresh (read once, when this tab opens).
+  const [saved] = useState(() => ws.restored?.improver ?? null);
 
+  // Consent and the "I've checked this content" tick always start unticked.
   const [consent, setConsent] = useState(false);
-  const [extraction, setExtraction] = useState<Extraction | null>(null);
+  const [extraction, setExtraction] = useState<Extraction | null>(() => saved?.extraction
+    ? { ...saved.extraction, unverified: new Set(saved.extraction.unverified) } : null);
   const [reviewed, setReviewed] = useState(false);
-  const [targetRole, setTargetRole] = useState("");
-  const [useAnalysis, setUseAnalysis] = useState(true);
-  const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
-  const [decisions, setDecisions] = useState<Decisions>({});
+  const [targetRole, setTargetRole] = useState(() => saved?.targetRole ?? "");
+  const [useAnalysis, setUseAnalysis] = useState(() => saved?.useAnalysis ?? true);
+  const [suggestions, setSuggestions] = useState<Suggestions | null>(() => saved?.suggestions ?? null);
+  const [decisions, setDecisions] = useState<Decisions>(() => saved?.decisions ?? {});
+  /** Suggestion edits still open (line id -> text being typed), kept so a refresh doesn't lose them. */
+  const [edits, setEdits] = useState<Record<string, string>>(() => saved?.edits ?? {});
   const [confirmReedit, setConfirmReedit] = useState(false);
   const [loading, setLoading] = useState<Stage | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const [contact, setContact] = useState<CvContact>(EMPTY_CONTACT);
+  const [contact, setContact] = useState<CvContact>(() => saved?.contact ?? EMPTY_CONTACT);
   /** Final content view: the updated CV (default) or a read-only before/after comparison. */
-  const [finalView, setFinalView] = useState<"updated" | "compare">("updated");
+  const [finalView, setFinalView] = useState<"updated" | "compare">(() => saved?.finalView ?? "updated");
   const sending = useRef(false);
   const lastSend = useRef<(() => void) | null>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const [focusStep, setFocusStep] = useState(0);
+
+  // Report the work for saving in this browser tab (never the file, consent or ticks).
+  const { reportImprover } = ws;
+  useEffect(() => {
+    reportImprover?.({
+      extraction: extraction && { ...extraction, unverified: [...extraction.unverified] },
+      targetRole, useAnalysis, suggestions, decisions, edits, contact, finalView,
+    } satisfies SavedImprover);
+  }, [reportImprover, extraction, targetRole, useAnalysis, suggestions, decisions, edits, contact, finalView]);
 
   // Move focus to the new step's heading after a step change (keyboard and screen-reader users).
   useEffect(() => {
@@ -129,17 +147,26 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
   }, [focusStep]);
 
   const busy = cv.processing || loading !== null;
+
+  // Tell the workspace while a read or suggest request runs (every path that
+  // sends sets `loading`, and every ending clears it), and when this tab goes away.
+  const { reportBusy } = ws;
+  useEffect(() => { reportBusy?.("improve", loading !== null); }, [reportBusy, loading]);
+  useEffect(() => () => reportBusy?.("improve", false), [reportBusy]);
   // After a daily-quota error no further AI request is sent from this tab
   // until the page is reloaded (memory only; the cooldown ending does not reset it).
   const locked = ws.dailyQuotaReached;
   const coolingDown = cooldownSeconds > 0;
-  const analysis = ws.analysis && ws.analysis.upload === (extraction ? extraction.source : upload) ? ws.analysis.result : null;
+  // The CV in use: the uploaded file, or after a refresh the earlier file (its contents are not kept).
+  const currentSourceId = ws.sourceId !== undefined ? ws.sourceId : upload ? uploadIdOf(upload) : null;
+  const analysis = ws.analysis && ws.analysis.uploadId === (extraction ? extraction.sourceId : currentSourceId) ? ws.analysis.result : null;
   const hints = useAnalysis ? hintsFromAnalysis(analysis) : undefined;
 
   function run<T>(stage: Stage, key: string, url: string, body: unknown, fallback: string, onOk: (data: T) => void) {
     if (sending.current || ws.dailyQuotaReached) return; // duplicate clicks; daily free quota used up
     const pending = runShared<T>(key, () => postJSON<T>(url, body, fallback, { cv: true }));
     if (!pending) return; // shared cooldown: the button already shows the countdown
+    const epoch = ws.epoch?.current;
     sending.current = true;
     lastSend.current = () => run(stage, key, url, body, fallback, onOk);
     setLoading(stage);
@@ -147,6 +174,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
     setFormError(null);
     void pending
       .then((outcome) => {
+        if (ws.epoch?.current !== epoch) return; // "Clear CV data" was used while this request ran
         if (outcome.ok) {
           lastSend.current = null;
           onOk(outcome.data);
@@ -168,13 +196,14 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
     // The job description is not needed to read the CV, so it is not sent.
     const body: CvAnalyzeRequest = buildCvAnalyzeRequest(cv.prepared, { jobDescription: "" });
     const source = upload;
+    const sourceId = upload ? uploadIdOf(upload) : null;
     run<CvExtractResponse>("extract", CV_EXTRACT_KEY, "/api/cv-extract", body, "We couldn't read your CV. Please try again.", (data) => {
       setExtraction({
         document: data.document,
         unverified: new Set(data.unverifiedIds ?? []),
         verified: data.verified === true,
         removedContactDetails: data.removedContactDetails ?? 0,
-        source,
+        sourceId,
         sourceName: source ? describeUpload(source) : "your CV",
       });
       setReviewed(false);
@@ -196,6 +225,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
     run<CvImprovementResult>("improve", CV_IMPROVE_KEY, "/api/cv-improve", body, "We couldn't improve your CV. Please try again.", (data) => {
       setSuggestions({ document: sent, result: data, usedAnalysis });
       setDecisions({});
+      setEdits({});
       setConfirmReedit(false);
       const c = data.counts;
       setAnnouncement(`Suggestions ready: ${c.improved} suggested change${c.improved === 1 ? "" : "s"}, ${c.blocked} blocked, ${c.unchanged} with no change needed.`);
@@ -207,6 +237,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
     setExtraction(null);
     setSuggestions(null);
     setDecisions({});
+    setEdits({});
     setConsent(false);
     setReviewed(false);
     setTargetRole("");
@@ -220,6 +251,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
   function backToContent() {
     setSuggestions(null);
     setDecisions({});
+    setEdits({});
     setConfirmReedit(false);
     setFocusStep((n) => n + 1);
   }
@@ -239,7 +271,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
   const step = suggestions ? 3 : extraction ? 2 : 1;
   const progress = suggestions ? reviewProgress(suggestions.result, decisions) : null;
   const finalDocument = suggestions ? applyDecisions(suggestions.document, suggestions.result, decisions) : null;
-  const sourceChanged = extraction !== null && extraction.source !== upload;
+  const sourceChanged = extraction !== null && extraction.sourceId !== currentSourceId;
 
   const lockedNote = locked && !(failure && failure.code === "daily_quota") && (
     <p role="status" className="flex items-start gap-2 rounded-control border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900" data-testid="cv-daily-locked">
@@ -321,6 +353,15 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
               </span>
             </p>
           )}
+          {ws.restoredSource && !upload && (
+            <p className="flex items-start gap-2 rounded-control border border-lavender bg-lavender-soft/50 px-3.5 py-3 text-sm text-ink" data-testid="cv-improve-reupload-note">
+              <FileUp className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                To read your CV, please upload it again. Your original file (<strong>{ws.restoredSource.name}</strong>) is never saved, so it
+                isn't available after a refresh.
+              </span>
+            </p>
+          )}
           <CvUploadPanel
             idPrefix="cv-improve"
             title="1. Your CV"
@@ -352,7 +393,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
                 • The content you get back to check leaves out your name and contact details, and CareerLens removes any contact details
                 it detects before asking for improvements. Automatic detection can miss details, so please check the content.
               </li>
-              <li>• <strong>CareerLens does not permanently store your CV.</strong> It is kept in this browser tab until you start over or close it.</li>
+              <li>• <strong>CareerLens does not permanently store your CV.</strong> {CV_KEPT_IN_TAB_TEXT}</li>
               <li>
                 • Google's handling of free-tier data is governed by{" "}
                 <a href={GEMINI_TERMS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary-strong underline">
@@ -376,7 +417,7 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
             {formErrorBox}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <p id="cv-read-help" className="text-sm text-ink-muted">
-                {locked ? "AI requests are paused until tomorrow." : !upload ? "Upload your CV to continue." : !consent ? "Please confirm the privacy notice to continue."
+                {locked ? "AI requests are paused until tomorrow." : !upload ? (ws.restoredSource ? "Upload your CV again to continue." : "Upload your CV to continue.") : !consent ? "Please confirm the privacy notice to continue."
                   : coolingDown ? `The AI service is busy. You can try again in ${cooldownSeconds}s.` : "Reading your CV usually takes 10–30 seconds."}
               </p>
               <button type="button" onClick={readCv} disabled={!cv.prepared || !consent || busy || coolingDown || locked} aria-describedby="cv-read-help" className="cl-btn cl-btn-primary shrink-0 px-6 py-3">
@@ -554,6 +595,11 @@ export default function CvImprover({ runShared, cooldownSeconds, workspace, onAn
           </section>
 
           <CvSuggestions document={suggestions.document} result={suggestions.result} decisions={decisions} disabled={busy}
+            edits={edits} onEditChange={(id, text) => setEdits((prev) => {
+              const next = { ...prev };
+              if (text === null) delete next[id]; else next[id] = text;
+              return next;
+            })}
             onDecide={(item, d) => setDecisions((prev) => decide(prev, item, d))}
             onUndo={(id) => setDecisions((prev) => undecide(prev, id))} />
 

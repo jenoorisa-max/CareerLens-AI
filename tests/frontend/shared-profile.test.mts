@@ -48,16 +48,16 @@ const accepted = ["1", "2", "9", "10", "12", "123", String(Number.MAX_SAFE_INTEG
 const rejected = ["0", "00", "01", "007", "-1", "+1", "1.5", "1.0", "1e2", "0x1", " 1", "1 ", "", "abc", "1a", "Infinity", "NaN", "9007199254740993", "99999999999999999999"];
 const input: Record<string, unknown> = {};
 for (const n of [...accepted, ...rejected]) input[`Career 1::${n}`] = true;
-const got = S.parseSession(snap(input), NOW)?.completedStages ?? {};
+const got = S.parseSession(snap(input))?.completedStages ?? {};
 const keptNums = Object.keys(got).map((k) => k.split("::")[1]);
 check(`accepted: ${accepted.join(", ")}`, eq(keptNums.sort(), [...accepted].sort()), keptNums);
 check(`rejected: ${rejected.map((r) => JSON.stringify(r)).join(", ")}`, rejected.every((r) => !(`Career 1::${r}` in got)), keptNums.filter((n) => rejected.includes(n)));
 const valid = { "Career 1::1": true, "Career 2::3": true, "Career 3::12": true };
-check("valid existing progress preserved exactly", eq(S.parseSession(snap(valid), NOW)?.completedStages, valid), S.parseSession(snap(valid), NOW)?.completedStages);
+check("valid existing progress preserved exactly", eq(S.parseSession(snap(valid))?.completedStages, valid), S.parseSession(snap(valid))?.completedStages);
 check("other rules unchanged: false values, unknown careers, missing stage dropped",
-  eq(S.parseSession(snap({ "Career 1::1": true, "Career 1::2": false, "Ghost::1": true, "Career 1::": true, "::1": true }), NOW)?.completedStages, { "Career 1::1": true }), null);
+  eq(S.parseSession(snap({ "Career 1::1": true, "Career 1::2": false, "Ghost::1": true, "Career 1::": true, "::1": true }))?.completedStages, { "Career 1::1": true }), null);
 check("title containing '::' still handled (last separator used)",
-  eq(S.parseSession({ ...snap({ "A::B::2": true, "A::B::02": true }), careerResults: { profileSummary: "s", careers: [{ ...career(1), title: "A::B" }] }, selectedCareerTitle: "A::B" }, NOW)?.completedStages, { "A::B::2": true }), null);
+  eq(S.parseSession({ ...snap({ "A::B::2": true, "A::B::02": true }), careerResults: { profileSummary: "s", careers: [{ ...career(1), title: "A::B" }] }, selectedCareerTitle: "A::B" })?.completedStages, { "A::B::2": true }), null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

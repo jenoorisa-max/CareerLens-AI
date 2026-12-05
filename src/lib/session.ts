@@ -1,6 +1,7 @@
 // F5: keep the current assessment across a page refresh (sessionStorage:
-// per tab, cleared when the tab closes). Everything restored is re-validated;
-// invalid or outdated data is dropped instead of being shown.
+// per tab, cleared when the tab closes). There is no time limit: the browser
+// removes the data when the tab is closed. Everything restored is re-validated;
+// invalid data or data from another version is dropped instead of being shown.
 import type {
   ActiveTab,
   CareerFinderResponse,
@@ -17,11 +18,9 @@ import {
 
 export const SESSION_STORAGE_KEY = "careerlens:session:v1";
 const VERSION = 1;
-/** Older saved sessions are discarded. */
-export const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-/** Tolerance for a savedAt slightly in the future (clock adjustments). */
-const CLOCK_SKEW_MS = 60_000;
-// "cv" restores only the open page: CV files, text and results are never saved.
+// "cv" restores only the open page here: this session never holds CV data. The
+// CV Workspace keeps its own text-based work (never the original file) under a
+// separate sessionStorage key, careerlens:cv:v1 (src/features/cv/cvSession.ts).
 const TABS: ActiveTab[] = ["dashboard", "finder", "skill-gap", "roadmap", "cv"];
 
 export interface PersistedSession {
@@ -62,11 +61,11 @@ function validEntries<T>(
 }
 
 /** Validates a parsed snapshot. Returns null if it cannot be trusted as a whole. */
-export function parseSession(raw: unknown, now: number = Date.now()): PersistedSession | null {
+export function parseSession(raw: unknown): PersistedSession | null {
   if (!isRecord(raw) || raw.version !== VERSION) return null;
+  // Format check only (the app always writes it): saved data never expires.
   const savedAt = raw.savedAt;
   if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
-  if (now - savedAt > SESSION_MAX_AGE_MS || savedAt - now > CLOCK_SKEW_MS) return null;
 
   const profile = validateProfile(raw.profile);
   if (!profile.ok) return null;
@@ -107,12 +106,12 @@ export function parseSession(raw: unknown, now: number = Date.now()): PersistedS
   };
 }
 
-export function loadSession(now: number = Date.now()): PersistedSession | null {
+export function loadSession(): PersistedSession | null {
   try {
     const text = sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (!text) return null;
-    const session = parseSession(JSON.parse(text), now);
-    if (!session) clearSession(); // drop invalid/outdated data
+    const session = parseSession(JSON.parse(text));
+    if (!session) clearSession(); // drop invalid data or data from another version
     return session;
   } catch {
     return null; // corrupt JSON or storage unavailable

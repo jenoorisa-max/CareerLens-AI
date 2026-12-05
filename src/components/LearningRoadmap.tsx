@@ -32,6 +32,11 @@ interface LearningRoadmapProps {
     forceRefresh?: boolean
   ) => void;
   /**
+   * Explicit "Generate Roadmap" for a selected career that has no roadmap yet
+   * (e.g. a page restored after a refresh): restoring never sends a request itself.
+   */
+  onGenerate?: () => void;
+  /**
    * The independent form (works without Career Finder or Skill Gap Analyzer).
    * Shown when there is no Career Finder assessment, or when the user chooses
    * "Your own details".
@@ -55,6 +60,7 @@ export default function LearningRoadmap({
   completedStages = {},
   onToggleStage = () => {},
   onSelectCareerForRoadmap,
+  onGenerate,
   directPanel,
   mode = "matches",
   onModeChange,
@@ -208,6 +214,33 @@ export default function LearningRoadmap({
       {!isLoading && !roadmap && !hasFailed && !selectedCareer && (
         <section className="cl-card p-6 text-center">
           <p className="text-sm text-ink-muted">Choose a career path above to build its learning roadmap.</p>
+        </section>
+      )}
+
+      {/* Not generated yet (e.g. restored after a refresh): only the button sends a request */}
+      {!isLoading && !roadmap && !hasFailed && selectedCareer && onGenerate && (
+        <section className="cl-card p-6 text-center" aria-labelledby="rm-not-generated-title" data-testid="rm-not-generated">
+          <h2 id="rm-not-generated-title" className="font-display text-base font-bold text-ink">
+            Learning roadmap not generated yet
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Your learning roadmap for {selectedCareer.title} hasn&apos;t been generated yet.
+          </p>
+          <button
+            type="button"
+            onClick={onGenerate}
+            disabled={cooldownSeconds > 0}
+            aria-describedby={cooldownSeconds > 0 ? "rm-not-generated-wait" : undefined}
+            aria-label={`Generate Roadmap for ${selectedCareer.title}`}
+            className="cl-btn cl-btn-primary mt-4"
+          >
+            Generate Roadmap
+          </button>
+          {cooldownSeconds > 0 && (
+            <p id="rm-not-generated-wait" className="mt-2 text-xs text-ink-muted">
+              The AI service is busy. You can generate it in {cooldownSeconds}s.
+            </p>
+          )}
         </section>
       )}
 

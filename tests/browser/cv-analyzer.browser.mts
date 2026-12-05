@@ -115,11 +115,16 @@ try {
   check("improvements ordered High priority first", await js(`(() => { const t = document.querySelector('main').innerText; return t.indexOf('Quantify your attendance app') < t.indexOf('Add a summary'); })()`));
   check("finished analysis announced to screen readers", (await js(`[...document.querySelectorAll('[aria-live=polite]')].some(r => r.textContent === 'CV analysis ready. Overall score 72 out of 100.')`)));
 
-  console.log("--- results kept across navigation; nothing persisted");
+  console.log("--- results kept across navigation; only text-based work kept in this tab, never the file");
   await nav("Dashboard"); await sleep(300); await nav("CV Workspace"); await sleep(300);
   check("back on CV Workspace: results still shown, no new request", (await text("Your CV analysis")) && cvRequests().length === 1);
-  const stored = await js(`JSON.stringify({ s: Object.fromEntries(Object.keys(sessionStorage).map(k => [k, sessionStorage.getItem(k)])), l: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) })`);
-  check("no CV content in sessionStorage or localStorage", !/example\.com|attendance app|Flutter|amina|cv-analyze|overallScore/i.test(stored), stored.slice(0, 200));
+  await sleep(450); // saved about 300 ms after a change
+  const stored = JSON.parse(await js(`JSON.stringify({ cv: sessionStorage.getItem('careerlens:cv:v1') ?? '', other: Object.keys(sessionStorage).filter(k => k !== 'careerlens:cv:v1').map(k => sessionStorage.getItem(k)).join(' | '), l: Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join(' | ') })`));
+  check("CV results kept only under careerlens:cv:v1 in this tab; no CV content in other keys or in localStorage",
+    stored.cv.includes('"overallScore":72') && !/example\.com|attendance app|Flutter|amina|cv-analyze|overallScore/i.test(stored.other + stored.l), { other: stored.other.slice(0, 200), l: stored.l.slice(0, 200) });
+  check("the original file is never saved: no DOCX file data, no DOCX text, no contact details from the file",
+    !/UEsDB|JVBERi|iVBOR|data:|example\.com|1234567|Gulberg|Address:/.test(stored.cv) && /"source":\{"id":"u-[0-9a-f]+","kind":"docx","name":"amina-cv\.docx"\}/.test(stored.cv), stored.cv.slice(0, 300));
+  check("consent is never saved", !/consent/i.test(stored.cv));
   for (const w of [1440, 1024, 768, 390, 360]) { await viewport(w, w < 1024); await sleep(200); if (!(await noOverflow())) check(`${w}px results: no horizontal overflow`, false); }
   check("results layout: no horizontal overflow at 1440/1024/768/390/360", true);
   await viewport(1280);

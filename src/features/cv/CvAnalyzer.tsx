@@ -1,9 +1,10 @@
-import React, { useRef, useState } from "react";
-import { AlertCircle, ExternalLink, FileSearch, Loader2, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { AlertCircle, ExternalLink, FileSearch, FileUp, Loader2, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import CvUploadPanel from "./CvUploadPanel";
 import CvResults from "./CvResults";
 import { buildCvAnalyzeRequest, checkBeforeSend } from "./lib/request";
 import { useCvWorkspaceState, type CvWorkspaceState, type RunShared } from "./workspaceState";
+import { CV_KEPT_IN_TAB_TEXT, uploadIdOf } from "./cvSession";
 import { CV_LIMITS } from "../../shared/cvLimits";
 import { postJSON } from "../../lib/api";
 import type { CvAnalysis } from "../../types/cv";
@@ -25,9 +26,10 @@ export const GEMINI_TERMS_URL = "https://ai.google.dev/gemini-api/terms";
 type Failure = { message: string; code?: string; detail?: string; status: number };
 
 /**
- * CV Analyzer (Analyze tab). Privacy: the CV (file data, extracted text,
- * results) lives only in memory. It is never written to localStorage,
- * sessionStorage or the app's saved session, and is gone when the tab closes.
+ * CV Analyzer (Analyze tab). Privacy: the file itself (PDF data, page images,
+ * DOCX text) lives only in memory. In the CV Workspace the results and the job
+ * description are kept in this browser tab (see cvSession.ts) so a refresh
+ * doesn't lose them; analyzing again after a refresh needs the file again.
  */
 export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onImprove }: CvAnalyzerProps) {
   const own = useCvWorkspaceState();
@@ -40,10 +42,16 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
   const [failure, setFailure] = useState<Failure | null>(null);
   const sending = useRef(false);
   const lastRequest = useRef<ReturnType<typeof buildCvAnalyzeRequest> | null>(null);
-  const lastUpload = useRef(upload);
+  const lastUploadId = useRef<string | null>(null);
 
   const prepared = cv.prepared;
   const busy = cv.processing || loading;
+
+  // Tell the workspace while the analysis request runs (every path that sends
+  // sets `loading`, and every ending clears it), and when this tab goes away.
+  const { reportBusy } = ws;
+  useEffect(() => { reportBusy?.("analyze", loading); }, [reportBusy, loading]);
+  useEffect(() => () => reportBusy?.("analyze", false), [reportBusy]);
 
   function handleFiles(files: File[]) {
     if (busy || files.length === 0) return;
@@ -67,6 +75,7 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
 
   async function send(body: ReturnType<typeof buildCvAnalyzeRequest>) {
     if (sending.current) return; // duplicate clicks while a request is starting
+    const epoch = ws.epoch?.current;
     const pending = runShared<CvAnalysis>(CV_REQUEST_KEY, () => postJSON<CvAnalysis>("/api/cv-analyze", body, "We couldn't analyze your CV. Please try again.", { cv: true }));
     if (!pending) return; // shared cooldown: the button already shows the countdown
     sending.current = true;
@@ -74,8 +83,9 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
     setFailure(null);
     try {
       const outcome = await pending;
+      if (ws.epoch?.current !== epoch) return; // "Clear CV data" was used while this request ran
       if (outcome.ok) {
-        ws.setAnalysis({ result: outcome.data, upload: lastUpload.current });
+        ws.setAnalysis({ result: outcome.data, uploadId: lastUploadId.current });
         lastRequest.current = null;
         window.scrollTo({ top: 0 });
       } else {
@@ -94,7 +104,7 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
     if (problem) return setFailure({ message: problem, status: 0 });
     const body = buildCvAnalyzeRequest(prepared, { jobDescription });
     lastRequest.current = body;
-    lastUpload.current = upload;
+    lastUploadId.current = upload ? uploadIdOf(upload) : null;
     void send(body);
   }
 
@@ -121,6 +131,15 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
         <CvResults analysis={result} onStartOver={startOver} onImprove={onImprove} />
       ) : (
         <>
+          {ws.restoredSource && !upload && (
+            <p className="flex items-start gap-2 rounded-control border border-lavender bg-lavender-soft/50 px-3.5 py-3 text-sm text-ink" data-testid="cv-reupload-note">
+              <FileUp className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                To analyze your CV, please upload it again. Your original file (<strong>{ws.restoredSource.name}</strong>) is never saved, so it
+                isn't available after a refresh. {jobDescription.trim() ? "Your job description was kept." : ""}
+              </span>
+            </p>
+          )}
           <CvUploadPanel
             upload={upload}
             processing={cv.processing}
@@ -175,7 +194,7 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
                 <h2 id="cv-consent-title" className="font-display text-lg font-bold text-ink">3. Privacy and consent</h2>
                 <ul className="mt-2 space-y-1.5 text-sm text-ink">
                   <li>• Your CV content is sent to <strong>Google's Gemini API (free tier)</strong> to create this analysis.</li>
-                  <li>• <strong>CareerLens does not permanently store your CV.</strong> It is used for this request only and kept in this browser tab until you start over or close it.</li>
+                  <li>• <strong>CareerLens does not permanently store your CV.</strong> {CV_KEPT_IN_TAB_TEXT}</li>
                   <li>
                     • Google's handling of free-tier data is governed by{" "}
                     <a href={GEMINI_TERMS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary-strong underline">
@@ -205,7 +224,7 @@ export default function CvAnalyzer({ runShared, cooldownSeconds, workspace, onIm
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <p id="cv-analyze-help" className="text-sm text-ink-muted">
                 {!upload
-                  ? "Upload your CV to continue."
+                  ? ws.restoredSource ? "Upload your CV again to continue." : "Upload your CV to continue."
                   : !consent
                     ? "Please confirm the privacy notice to continue."
                     : coolingDown

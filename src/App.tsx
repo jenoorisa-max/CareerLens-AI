@@ -6,7 +6,9 @@ import DashboardOverview from "./components/DashboardOverview";
 import CareerFinder from "./components/CareerFinder";
 import SkillGapAnalyzer from "./components/SkillGapAnalyzer";
 import LearningRoadmap from "./components/LearningRoadmap";
-import CvWorkspace from "./features/cv/CvWorkspace";
+// Downloaded only when the CV page is opened (with a loading and an error state).
+import CvWorkspace from "./features/cv/LazyCvWorkspace";
+import { cvPageWasOpen } from "./features/cv/cvPage";
 import DirectSkillGap from "./components/DirectSkillGap";
 import DirectRoadmap from "./components/DirectRoadmap";
 import { toolStatuses } from "./lib/dashboard";
@@ -26,6 +28,7 @@ import {
   type RequestOptions,
 } from "./lib/requests";
 import { clearSession, loadSession, saveSession } from "./lib/session";
+import { clearFinderDraft, clearFinderDraftIfSearched } from "./lib/finderDraft";
 import { postJSON } from "./lib/api";
 import {
   ROADMAP_DIRECT_KEY,
@@ -72,8 +75,10 @@ export default function App() {
   // F5: restore the previous session (validated) once, on first render.
   const [restored] = useState(() => loadSession());
 
+  // Without a Career Finder session, a refresh on the CV page reopens it (its
+  // work is kept in this tab: src/features/cv/cvSession.ts).
   const [activeTab, setActiveTab] = useState<ActiveTab>(
-    restored?.activeTab ?? "finder"
+    () => restored?.activeTab ?? (cvPageWasOpen() ? "cv" : "finder")
   );
   const [profile, setProfile] = useState<StudentProfile | null>(
     restored?.profile ?? null
@@ -108,9 +113,11 @@ export default function App() {
   const [tools, setTools] = useState<ToolsState>(() => loadTools(Boolean(restored)));
   const [toolErrors, setToolErrors] = useState<{ skillGap: ToolError | null; roadmap: ToolError | null }>({ skillGap: null, roadmap: null });
   useEffect(() => saveTools(tools), [tools]);
-  // Skill text typed but not yet added as a tag: kept here (in memory only) so
-  // it survives switching pages, like the rest of each form.
-  const [pendingSkills, setPendingSkills] = useState({ skillGap: "", roadmap: "" });
+  // Skill text typed but not yet added as a tag is part of `tools`
+  // (tools.pendingSkills), so it is saved and survives a refresh like the
+  // rest of each form.
+  const setPendingSkill = (tool: "skillGap" | "roadmap", value: string) =>
+    setTools((t) => ({ ...t, pendingSkills: { ...t.pendingSkills, [tool]: value } }));
   // Element to focus once the page it belongs to has rendered.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   useEffect(() => {
@@ -121,8 +128,8 @@ export default function App() {
 
   // CV workspace (Analyze + Improve): mounted on first visit and then kept
   // mounted (hidden on other pages), so an uploaded CV, its results and
-  // improvements survive page switches without ever being written to the
-  // saved session.
+  // improvements survive page switches. Its text-based work is kept in this
+  // tab under its own key (never in the Career Finder session, never the file).
   const [cvOpened, setCvOpened] = useState(activeTab === "cv");
   useEffect(() => {
     if (activeTab === "cv") setCvOpened(true);
@@ -131,6 +138,8 @@ export default function App() {
   // `profile` + `careerResults` always belong together (the committed
   // assessment). A new search is tracked separately until it succeeds.
   const [draftProfile, setDraftProfile] = useState<StudentProfile | null>(null);
+  // Changing this key re-opens the Career Finder form from scratch (New Assessment).
+  const [finderFormKey, setFinderFormKey] = useState(0);
   const [searchFailure, setSearchFailure] = useState<{
     profile: StudentProfile;
     message: string;
@@ -177,6 +186,9 @@ export default function App() {
         setCompletedStages({});
         setDraftProfile(null);
         setSearchFailure(null);
+        // The searched profile is now the saved assessment: drop the draft, unless
+        // the user edited the form while the search was running (keep those edits).
+        clearFinderDraftIfSearched(newProfile);
         // A new assessment opens the tools on its matches, as before.
         setTools((t) => ({ ...t, skillGapMode: "matches", roadmapMode: "matches" }));
       },
@@ -239,18 +251,10 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  // F5: a request interrupted by the refresh is resumed once, as a first-visit
-  // (navigation) load, so F3/F4 rules still apply. Intentionally runs only on
-  // mount (empty dependency list), and only if the app (not the Landing Page)
-  // is what the user is looking at.
-  useEffect(() => {
-    if (view !== "app" || !restored || !selectedCareer) return;
-    if (restored.activeTab === "skill-gap" && tools.skillGapMode === "matches") {
-      void requests.analyzeSkillGap(selectedCareer, NAVIGATION);
-    } else if (restored.activeTab === "roadmap" && tools.roadmapMode === "matches") {
-      void requests.generateRoadmap(selectedCareer, NAVIGATION);
-    }
-  }, []);
+  // F5: restoring a saved page never sends an AI request by itself. Saved
+  // results are shown from storage; a result that was never generated (for
+  // example, a request interrupted by a refresh) shows an explicit Analyze /
+  // Generate Roadmap button instead (onGenerate below).
 
   // The new profile is NOT committed here: the previous assessment stays intact
   // until the search succeeds, so old results are never shown with a new profile.
@@ -381,12 +385,10 @@ export default function App() {
   // rewrites the session entry without them. Career Finder data is untouched.
   const clearDirectSkillGap = () => {
     setToolErrors((e) => ({ ...e, skillGap: null }));
-    setPendingSkills((p) => ({ ...p, skillGap: "" }));
     setTools(clearSkillGapTool);
   };
   const clearDirectRoadmap = () => {
     setToolErrors((e) => ({ ...e, roadmap: null }));
-    setPendingSkills((p) => ({ ...p, roadmap: "" }));
     setTools(clearRoadmapTool);
   };
 
@@ -417,6 +419,7 @@ export default function App() {
   const handleReset = () => {
     requests.reset();
     clearSession();
+    clearFinderDraft();
     updateProfile(null);
     setDraftProfile(null);
     setSearchFailure(null);
@@ -427,6 +430,10 @@ export default function App() {
     replaceRoadmaps({});
     setErrorMessage(null);
     setActiveTab("finder");
+    // Reset the visible form too (it may already be open): a fresh, empty form,
+    // with keyboard focus on its first field (the New Assessment button is gone).
+    setFinderFormKey((k) => k + 1);
+    setFocusTarget("student-name");
   };
 
   const currentSkillGap = selectedCareer
@@ -609,6 +616,7 @@ export default function App() {
 
           {activeTab === "finder" && (
             <CareerFinder
+              key={finderFormKey}
               initialProfile={draftProfile ?? profile}
               careerResults={careerResults}
               resultsProfile={profile}
@@ -651,6 +659,9 @@ export default function App() {
                 }
               }}
               onGoToFinder={() => setActiveTab("finder")}
+              onGenerate={() => {
+                if (selectedCareer) handleAnalyzeSkillGap(selectedCareer, DELIBERATE);
+              }}
               mode={skillGapMode}
               onModeChange={handleSkillGapMode}
               directPanel={
@@ -662,8 +673,8 @@ export default function App() {
                   error={toolErrors.skillGap}
                   cooldownSeconds={cooldownSeconds}
                   onSubmit={runDirectSkillGap}
-                  pendingSkill={pendingSkills.skillGap}
-                  onPendingSkillChange={(skillGap) => setPendingSkills((p) => ({ ...p, skillGap }))}
+                  pendingSkill={tools.pendingSkills.skillGap}
+                  onPendingSkillChange={(value) => setPendingSkill("skillGap", value)}
                   onClear={clearDirectSkillGap}
                   careers={careerResults?.careers ?? []}
                   onUseCareer={(career) =>
@@ -692,6 +703,9 @@ export default function App() {
                   refresh ? DELIBERATE_REFRESH : NAVIGATION
                 )
               }
+              onGenerate={() => {
+                if (selectedCareer) handleGenerateRoadmap(selectedCareer, DELIBERATE);
+              }}
               mode={roadmapMode}
               onModeChange={handleRoadmapMode}
               directPanel={
@@ -703,8 +717,8 @@ export default function App() {
                   error={toolErrors.roadmap}
                   cooldownSeconds={cooldownSeconds}
                   onSubmit={runDirectRoadmap}
-                  pendingSkill={pendingSkills.roadmap}
-                  onPendingSkillChange={(roadmap) => setPendingSkills((p) => ({ ...p, roadmap }))}
+                  pendingSkill={tools.pendingSkills.roadmap}
+                  onPendingSkillChange={(value) => setPendingSkill("roadmap", value)}
                   onClear={clearDirectRoadmap}
                   onToggleStage={toggleDirectStage}
                   careers={careerResults?.careers ?? []}
@@ -722,7 +736,7 @@ export default function App() {
           )}
           {(cvOpened || activeTab === "cv") && (
             <div hidden={activeTab !== "cv"}>
-              <CvWorkspace runShared={requests.runShared} cooldownSeconds={cooldownSeconds} />
+              <CvWorkspace runShared={requests.runShared} cooldownSeconds={cooldownSeconds} pageOpen={activeTab === "cv"} />
             </div>
           )}
         </main>

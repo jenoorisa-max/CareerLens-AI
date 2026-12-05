@@ -211,14 +211,18 @@ try {
     check("back to 'Updated CV': decisions unchanged", (await progress()) === "2 of 3 suggested changes reviewed." && !!(await finalText()));
   }
 
-  console.log("--- kept in memory across tabs and pages; nothing persisted");
+  console.log("--- kept across tabs and pages; only text-based work kept in this tab, never the file");
   const before = api.length;
   await js(`document.querySelector('#cv-tab-analyze').click()`); await sleep(200);
   await js(`document.querySelector('#cv-tab-improve').click()`); await sleep(200);
   await nav("Dashboard"); await sleep(300); await nav("CV Workspace"); await sleep(300);
   check("switching tabs and pages keeps the decisions; no new requests", (await progress()) === "2 of 3 suggested changes reviewed." && api.length === before);
-  const stored = await js(`JSON.stringify({ s: Object.fromEntries(Object.keys(sessionStorage).map(k => [k, sessionStorage.getItem(k)])), l: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) })`);
-  check("no CV content in sessionStorage or localStorage", !/attendance|meetups|Computing Society|example\.com|cv-improve|cv-extract|Flutter/i.test(stored), stored.slice(0, 200));
+  await sleep(450); // saved about 300 ms after a change
+  const stored = JSON.parse(await js(`JSON.stringify({ cv: sessionStorage.getItem('careerlens:cv:v1') ?? '', other: Object.keys(sessionStorage).filter(k => k !== 'careerlens:cv:v1').map(k => sessionStorage.getItem(k)).join(' | '), l: Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join(' | ') })`));
+  check("CV content, suggestions and decisions kept only under careerlens:cv:v1; no CV content in other keys or in localStorage",
+    stored.cv.includes("Organised weekly coding meetups for students.") && stored.cv.includes('"decisions":{') && !/attendance|meetups|Computing Society|example\.com|cv-improve|cv-extract|Flutter/i.test(stored.other + stored.l), { other: stored.other.slice(0, 200), l: stored.l.slice(0, 200) });
+  check("never saved: the DOCX file or its text, contact details from the file, consent or the checked-content tick",
+    !/UEsDB|data:|example\.com|1234567|consent|reviewed/i.test(stored.cv), stored.cv.slice(0, 300));
   for (const w of [1440, 1024, 768, 390, 360]) { await viewport(w, w < 1024); await sleep(200); if (!(await noOverflow())) check(`${w}px suggestions: no horizontal overflow`, false); }
   check("suggestions layout: no horizontal overflow at 1440/1024/768/390/360", true);
   await viewport(1280);
@@ -272,8 +276,10 @@ try {
   await js(`document.querySelector('#cv-improve-consent').click()`); await sleep(100);
   check("Start over does not reset the lock: Read is disabled too, with the daily message",
     (await js(`(() => { const b = ${btn("Daily limit reached")}; return !!b && b.disabled; })()`)) && (await js(`document.querySelector('[data-testid=cv-daily-locked]')?.innerText.includes('reached its limit for today')`)));
+  await sleep(450);
   const stored2 = await js(`JSON.stringify([Object.keys(sessionStorage).map(k => sessionStorage.getItem(k)), Object.keys(localStorage).map(k => localStorage.getItem(k))])`);
-  check("the lock is memory-only: nothing about it in browser storage", !/daily|quota/i.test(stored2), stored2.slice(0, 200));
+  // (A target role the student typed, such as "MOCK_DAILY", may be kept with the CV work; the lock itself never is.)
+  check("the lock is memory-only: nothing about it in browser storage", !/dailyQuota|daily_quota|reached its limit|"locked"/i.test(stored2), stored2.slice(0, 200));
   check("no console errors or exceptions", errors.length === 0, errors.slice(0, 3));
 } catch (e) { fail++; console.log("FAIL  " + (e as Error).message); }
 console.log(`\napi requests: ${JSON.stringify(api.map((a) => a.path))}\n${pass} passed, ${fail} failed`);

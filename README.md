@@ -312,26 +312,45 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
   results, selected career and tab, skill gaps, roadmaps and ticked roadmap stages.
 - **Scope:** per browser tab; cleared when the tab is closed. Not shared between tabs or
   devices, and never sent to a server.
-- **Validation on restore:** wrong version, data older than 24 hours, an invalid profile
-  or invalid career results discard the whole session; individual invalid skill gaps,
-  roadmaps or progress entries are dropped.
+- **No time limit:** saved work stays available for the life of the tab (refreshes,
+  switching apps, a locked screen); the browser removes it when the tab is closed.
+- **Validation on restore:** a wrong version, an invalid profile or invalid career
+  results discard the whole session; individual invalid skill gaps, roadmaps or
+  progress entries are dropped.
 - **New Assessment** clears the saved session. **Regenerating** a roadmap clears that
   career's ticked stages.
+- **Restoring never sends an AI request.** A saved result is shown from storage; a
+  match whose result was never generated shows an explicit **Analyze** or **Generate
+  Roadmap** button.
+- The Career Finder form **before it is searched** (every field, including skill or
+  interest text typed but not yet added) is saved as you type under
+  `careerlens:finder-draft:v1`, so a refresh, a page switch or a reloaded mobile tab
+  keeps it. It is removed after a successful search (unless the form was edited while
+  the search ran: those newer edits are kept) and by **New Assessment**, which also
+  resets the visible form and moves focus to Full Name.
 - If the browser blocks storage (e.g. some private modes), the app works normally without
   persistence.
 - The cooldown end time is stored separately under `careerlens:cooldownUntil`.
 - The Skill Gap Analyzer's and Learning Roadmap's **own forms and results** are stored
-  separately under `careerlens:tools:v1` (same tab scope and 24-hour limit, validated
-  on restore). **New Assessment does not clear them**; each form's **Clear form and
-  results** button removes that tool's details, pasted text and result from storage.
-- **CV data is never part of the saved session** (see [CV privacy model](#cv-privacy-model)).
+  separately under `careerlens:tools:v1` (same tab scope, no time limit, validated
+  on restore), including skill text typed but not yet added (`pendingSkills`).
+  **New Assessment does not clear them**; each form's **Clear form and results**
+  button removes that tool's details, pasted text, half-typed skill and result from
+  storage.
+- **CV Workspace** text-based work is kept separately under `careerlens:cv:v1` (same tab
+  scope, no time limit, validated on restore); the original file never is. It is never
+  part of the Career Finder session. See [CV privacy model](#cv-privacy-model).
 
 ---
 
 ## CV Workspace
 
 Sidebar entry **CV Workspace**, with two tabs. Both tabs use the **same uploaded CV**,
-so the student uploads once; switching tabs or pages keeps all work in memory.
+so the student uploads once; switching tabs or pages keeps all work, and a refresh or an
+interruption restores the text-based work (see [CV privacy model](#cv-privacy-model)).
+Its code is downloaded only when the page is first opened (a loading message shows
+meanwhile; if the download fails, **Try again** or **Reload page** recovers without
+losing saved work).
 
 ### Analyze tab (`POST /api/cv-analyze`)
 
@@ -392,9 +411,33 @@ so the student uploads once; switching tabs or pages keeps all work in memory.
 
 ### CV privacy model
 
-- **No storage:** the CV, extracted content, results, suggestions and decisions exist
-  only in memory. They are never written to `localStorage`, `sessionStorage`, the saved
-  app session, a database or logs, and are gone after a page reload.
+- **Kept in this browser tab only:** "Your CV's text, results and edits are kept in this
+  browser tab so a refresh or interruption doesn't lose your work. They are removed when
+  you close the tab or use Clear CV data. Your original file is never saved." (shown on
+  the CV page and in both consent notices).
+  - **Saved** in `sessionStorage` under `careerlens:cv:v1` (never `localStorage`,
+    IndexedDB, a database or logs; no time limit): the analysis results, the job
+    description, the CV content as read and edited, the target role, the "use my
+    analysis" choice, suggestions, accept/reject decisions, suggestion edits still being
+    typed, contact details typed for the PDF, the open tab, step and final view, and a
+    description of the file (a random id, its kind and its name).
+  - **Never saved:** the original file (PDF data, page images, DOCX text), consent
+    ticks, the "I've checked this content" tick, loading and error states, PDF
+    previews (rebuilt on demand) and the daily-limit lock (memory only).
+  - **When it is written:** about 300 ms after a change, and at once when the tab is
+    hidden (phone call, app switch, screen lock) or the page is left. Empty work is
+    never written, so a fresh tab stays empty.
+  - **Restoring never sends a request.** After a refresh the results, content, suggestions,
+    decisions and PDF details come back; analyzing or reading the CV again asks for the
+    file to be uploaded again, and consent must be given again. Results stay linked to
+    the upload they came from through the random upload id.
+  - **Clear CV data** (with confirmation) removes only `careerlens:cv:v1` and clears the
+    CV page; Career Finder, Skill Gap and Roadmap data are untouched. It is unavailable
+    while a CV request (analyze, read or suggest) is running, so a result for the cleared
+    CV can never appear for a newly uploaded one.
+  - **Size guard:** if the CV work would exceed about 1.5 MB it is not saved (any older
+    copy is removed, so a refresh never brings back outdated work) and a notice says it
+    won't survive a refresh. The same notice appears if the browser blocks storage.
 - **Consent first:** each tab asks for its own consent before anything is sent. The
   notice explains that PDF and photo uploads are sent to Google Gemini **as the original
   file**, including any contact details in it.
@@ -488,8 +531,9 @@ per 10 minutes). Start it in **Log** mode, review the traffic, then switch to 42
 - **Student data:** the app has no database and no accounts. Profile and results are
   kept only in the student's own browser tab (`sessionStorage`) and are sent to Google
   Gemini to generate results. Logs contain no prompts or student details.
-- **CV data:** kept in memory only and never stored or logged; see
-  [CV privacy model](#cv-privacy-model).
+- **CV data:** the original file is never stored; text-based CV work is kept only in the
+  student's own browser tab (`sessionStorage`) until the tab is closed or **Clear CV
+  data** is used, and is never logged; see [CV privacy model](#cv-privacy-model).
 - **Third-party processing:** requests are processed by Google Gemini under Google's
   terms. Review Google's data-use terms for the plan in use (free-tier data may be
   handled differently from paid tiers) before using the app with real student data.

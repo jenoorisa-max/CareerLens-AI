@@ -108,6 +108,31 @@ try {
   const order: string[] = [];
   for (let i = 0; i < 3; i++) { await key("Tab", "Tab", 9); order.push(await active()); }
   check("Tab moves through the form in order (name → education → field of study)", order.join() === "education-level,field-of-study,skills-input", order);
+
+  console.log("--- editing the form while a search runs (newer edits are kept)");
+  const draft = () => js(`JSON.parse(sessionStorage.getItem('careerlens:finder-draft:v1') || 'null')`);
+  const savedGoals = () => js(`JSON.parse(sessionStorage.getItem('careerlens:session:v1') || 'null')?.profile?.careerGoals ?? null`);
+  const goals = () => js(`document.querySelector('#career-goals').value`);
+  const EDIT = "Edited while the search was running.";
+  const searchesBefore = api.filter((p) => p === "/api/careers").length;
+  await submit();
+  await waitFor(`!!document.querySelector('[role=status]') && document.body.innerText.includes('CareerLens AI is evaluating')`, 5000, "loading state 2");
+  check("during a search the form stays editable (fields and their groups are not disabled)",
+    (await js(`(() => { const el = document.querySelector('#career-goals'); return !el.disabled && !el.closest('fieldset').disabled && !document.querySelector('#student-name').disabled; })()`)));
+  await type("#career-goals", EDIT);
+  check("the edit made during the search is saved as a draft right away", (await draft())?.draft?.careerGoals === EDIT, await draft());
+  await waitFor(`!document.querySelector('button[type=submit]').textContent.includes('Analyzing Profile...') && document.body.innerText.includes('Profile Synthesis')`, 30000, "results 2");
+  check("one more career request; results shown", api.filter((p) => p === "/api/careers").length === searchesBefore + 1 && (await text("For Amina Tariq · Computer Science")), api);
+  check("after the search succeeds: the visible form keeps the newer edit and the draft is kept (not discarded)",
+    (await goals()) === EDIT && (await draft())?.draft?.careerGoals === EDIT, [await goals(), await draft()]);
+  check("the saved results keep the profile that was actually searched (not the later edit)",
+    (await savedGoals())?.startsWith("I want a role where I can solve real-world problems") === true, await savedGoals());
+  const beforeRefresh = api.length;
+  await js(`window.__beforeReload = true`); await send("Page.reload");
+  await waitFor(`!window.__beforeReload && document.readyState === 'complete' && !!document.querySelector('#career-goals')`, 30000, "reload 2");
+  await sleep(500);
+  check("after REFRESH: the edit made during the search is restored, the results are still shown, and no request is sent",
+    (await goals()) === EDIT && (await text("Profile Synthesis")) && api.length === beforeRefresh, [await goals(), api.slice(beforeRefresh)]);
   check("no console errors or exceptions", errors.length === 0, errors.slice(0, 3));
 } catch (e) { fail++; console.log("FAIL  " + (e as Error).message); }
 console.log(`\napi requests: ${JSON.stringify(api)}\n${pass} passed, ${fail} failed`);

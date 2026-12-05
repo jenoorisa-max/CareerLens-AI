@@ -30,6 +30,11 @@ interface SkillGapAnalyzerProps {
   onGoToRoadmap: () => void;
   onGoToFinder: () => void;
   /**
+   * Explicit "Analyze" for a selected career that has no result yet (e.g. a
+   * page restored after a refresh): restoring never sends a request itself.
+   */
+  onGenerate?: () => void;
+  /**
    * The independent form (works without Career Finder). Shown when there is no
    * Career Finder assessment, or when the user chooses "Your own details".
    */
@@ -52,6 +57,7 @@ export default function SkillGapAnalyzer({
   onSelectCareer,
   onGoToRoadmap,
   onGoToFinder,
+  onGenerate,
   directPanel,
   mode = "matches",
   onModeChange,
@@ -197,6 +203,33 @@ export default function SkillGapAnalyzer({
       {!isLoading && !analysis && !hasFailed && !selectedCareer && (
         <section className="cl-card p-6 text-center">
           <p className="text-sm text-ink-muted">Choose a career path above to analyze your skill gap.</p>
+        </section>
+      )}
+
+      {/* Not generated yet (e.g. restored after a refresh): only the button sends a request */}
+      {!isLoading && !analysis && !hasFailed && selectedCareer && onGenerate && (
+        <section className="cl-card p-6 text-center" aria-labelledby="sg-not-generated-title" data-testid="sg-not-generated">
+          <h2 id="sg-not-generated-title" className="font-display text-base font-bold text-ink">
+            Skill gap analysis not generated yet
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Your skill gap analysis for {selectedCareer.title} hasn&apos;t been generated yet.
+          </p>
+          <button
+            type="button"
+            onClick={onGenerate}
+            disabled={cooldownSeconds > 0}
+            aria-describedby={cooldownSeconds > 0 ? "sg-not-generated-wait" : undefined}
+            aria-label={`Analyze skill gap for ${selectedCareer.title}`}
+            className="cl-btn cl-btn-primary mt-4"
+          >
+            Analyze
+          </button>
+          {cooldownSeconds > 0 && (
+            <p id="sg-not-generated-wait" className="mt-2 text-xs text-ink-muted">
+              The AI service is busy. You can analyze in {cooldownSeconds}s.
+            </p>
+          )}
         </section>
       )}
 

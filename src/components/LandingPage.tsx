@@ -87,7 +87,11 @@ const STEPS = [
   },
   {
     title: "Follow your learning roadmap",
-    text: "Work through a staged plan with resources and projects, and mark each stage complete as you progress. Strengthen your CV in the CV Workspace whenever you are ready.",
+    text: "Work through a staged plan with resources and projects, and mark each stage complete as you progress.",
+  },
+  {
+    title: "Build and improve your CV",
+    text: "Create a professional CV, analyze its strengths and weaknesses, and improve it for your target career using the CV Workspace.",
   },
 ];
 
@@ -442,12 +446,12 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               <p className="mt-3 text-ink-muted">A suggested path. Every tool also works on its own, so start wherever you are.</p>
             </div>
             <div className="relative mt-12">
-              {/* Connector between the three steps (decorative, wide screens). */}
+              {/* Connector between the four steps (decorative, shown only when they sit in one row). */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[16%] top-11 hidden border-t border-dashed border-lavender md:block"
+                className="pointer-events-none absolute inset-x-[12%] top-11 hidden border-t border-dashed border-lavender xl:block"
               />
-              <ol className="cl-reveal-group relative grid gap-6 md:grid-cols-3">
+              <ol className="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-4">
                 {STEPS.map((step, i) => (
                   <li key={step.title} className="cl-card relative p-6">
                     <span className="cl-icon-tile-solid flex h-10 w-10 items-center justify-center rounded-pill font-mono text-sm font-semibold">

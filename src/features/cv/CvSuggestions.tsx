@@ -45,11 +45,16 @@ interface ItemProps {
   disabled: boolean;
   onDecide: (decision: Decision) => void;
   onUndo: () => void;
+  /** The open edit's text (undefined when not editing), held by the parent so it can be kept. */
+  edit: string | undefined;
+  onEditChange: (text: string | null) => void;
 }
 
-function SuggestionItem({ item, decision, where, context, disabled, onDecide, onUndo }: ItemProps) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+function SuggestionItem({ item, decision, where, context, disabled, onDecide, onUndo, edit, onEditChange }: ItemProps) {
+  const editing = edit !== undefined;
+  const draft = edit ?? "";
+  const setDraft = (text: string) => onEditChange(text);
+  const setEditing = (open: boolean) => { if (!open) onEditChange(null); };
   const [editError, setEditError] = useState<string | null>(null);
   const acceptable = canAccept(item);
   const headingId = `cv-sug-${item.id}`;
@@ -180,11 +185,25 @@ interface CvSuggestionsProps {
   disabled: boolean;
   onDecide: (item: CvLineImprovement, decision: Decision) => void;
   onUndo: (id: string) => void;
+  /**
+   * Open edits (line id -> text being typed). When given with onEditChange the
+   * parent holds them (the CV Improver keeps them through a refresh);
+   * otherwise they are kept here.
+   */
+  edits?: Record<string, string>;
+  onEditChange?: (id: string, text: string | null) => void;
 }
 
 /** Original vs suggested wording. Each suggestion needs its own decision (no "accept all"). */
-export default function CvSuggestions({ document, result, decisions, disabled, onDecide, onUndo }: CvSuggestionsProps) {
+export default function CvSuggestions({ document, result, decisions, disabled, onDecide, onUndo, edits: heldEdits, onEditChange }: CvSuggestionsProps) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [ownEdits, setOwnEdits] = useState<Record<string, string>>({});
+  const edits = heldEdits && onEditChange ? heldEdits : ownEdits;
+  const changeEdit = heldEdits && onEditChange ? onEditChange : (id: string, text: string | null) => setOwnEdits((prev) => {
+    const next = { ...prev };
+    if (text === null) delete next[id]; else next[id] = text;
+    return next;
+  });
   const where = useMemo(() => {
     const map = new Map<string, string>();
     for (const s of document.sections) {
@@ -223,7 +242,8 @@ export default function CvSuggestions({ document, result, decisions, disabled, o
           {shown.map((item) => (
             <SuggestionItem key={item.id} item={item} decision={decisions[item.id]} where={where.get(item.id) ?? item.id}
               context={lineContext(document, item.id)} disabled={disabled}
-              onDecide={(d) => onDecide(item, d)} onUndo={() => onUndo(item.id)} />
+              onDecide={(d) => onDecide(item, d)} onUndo={() => onUndo(item.id)}
+              edit={edits[item.id]} onEditChange={(text) => changeEdit(item.id, text)} />
           ))}
         </ol>
       ) : (
