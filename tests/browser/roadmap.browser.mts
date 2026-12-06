@@ -103,7 +103,10 @@ try {
   check("Career Finder results still there", await text("Profile Synthesis"));
   await nav("Learning Roadmap"); await sleep(300);
   check("back to the roadmap via sidebar: cached, no request", (await text("1/4 Stages")) && api.length === n0, api.slice(n0));
-  await nav("Skill Gap Analyzer");
+  await nav("Skill Gap Analyzer"); await sleep(800);
+  check("Skill Gap from the sidebar with no analysis yet: no request, Analyze button shown",
+    api.length === n0 && (await js(`!!document.querySelector('[data-testid="sg-not-generated"] button')`)), api.slice(n0));
+  await js(`document.querySelector('[data-testid="sg-not-generated"] button').click()`);
   await waitFor(`document.body.innerText.includes('Skills You Already Have')`, 30000, "skill gap");
   await js(`${btn("Generate Learning Roadmap")}.click()`); await sleep(500);
   check("Skill Gap 'Generate Learning Roadmap' opens the cached roadmap (only the skill-gap request was sent)", (await title()) === "Learning Roadmap" && (await text("1/4 Stages")) && api.slice(n0).join() === "/api/skill-gap", api.slice(n0));

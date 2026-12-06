@@ -236,5 +236,20 @@ console.log("--- CV Workspace untouched (static check of the mount)");
 const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
 check("CV Workspace still mounted the same way (kept mounted, shared coordinator)", app.includes('<div hidden={activeTab !== "cv"}>') && app.includes("<CvWorkspace runShared={requests.runShared}"), null);
 
+console.log("--- opening a tool never sends an AI request (static check of App.tsx)");
+/** The body of `const <name> = (...) => { ... };` (up to the first line that closes it). */
+const handlerBody = (name: string) => app.match(new RegExp(`const ${name} = \\([^)]*\\) => \\{([\\s\\S]*?)\\n  \\};`))?.[1] ?? null;
+const sendsRequest = (body: string | null) => body === null || /requests\.|analyzeSkillGap|generateRoadmap|runShared|postJSON|fetch\(/.test(body);
+for (const name of ["handleTabChange", "handleSkillGapMode", "handleRoadmapMode"]) {
+  check(`${name}: only changes the view, never sends a request`, !sendsRequest(handlerBody(name)), handlerBody(name));
+}
+check("handleTabChange is what the sidebar / mobile menu, Dashboard tool cards and Landing Page (openApp) use",
+  app.includes("onSelectTab={handleTabChange}") && app.includes("onOpenFeature={handleTabChange}") && /const openApp[\s\S]{0,300}handleTabChange\(tab\)/.test(app), null);
+check("explicit buttons still request: Career Finder and Dashboard go through handleAnalyzeSkillGap / handleGenerateRoadmap (deliberate)",
+  app.includes("onSelectForSkillGap={(career) =>\n                handleAnalyzeSkillGap(career, DELIBERATE)") && app.includes("onRoadmap={(career) => handleGenerateRoadmap(career, DELIBERATE)}") &&
+  sendsRequest(handlerBody("handleAnalyzeSkillGap")) && sendsRequest(handlerBody("handleGenerateRoadmap")), null);
+check("career buttons inside the tools still load that career (navigation rules: cached / failed not re-sent)",
+  (app.match(/refresh \? DELIBERATE_REFRESH : NAVIGATION/g) ?? []).length === 2, null);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

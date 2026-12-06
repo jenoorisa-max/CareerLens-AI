@@ -116,9 +116,12 @@ try {
   await waitFor(`!!${btn("Mark Complete")}`, 30000, "roadmap after Generate Roadmap");
   check("clicking Generate Roadmap sends exactly 1 roadmap request and shows the roadmap", api.slice(n4).join() === "/api/roadmap" && !(await js(`!!${rmCard}`)), api.slice(n4));
   const n5 = api.length;
-  await js(`${navBtn("Skill Gap")}.click()`);
-  await waitFor(text("Skills You Already Have"), 30000, "skill gap via navigation");
-  check("unchanged: opening a match's page from the sidebar still loads a result never requested before (navigation)", api.slice(n5).join() === "/api/skill-gap", api.slice(n5));
+  await js(`${navBtn("Skill Gap")}.click()`); await sleep(1500);
+  check("opening a match's page from the sidebar without a result: no request, 'not generated yet' card with Analyze",
+    api.length === n5 && (await js(`!!${sgCard} && ${sgCard}.querySelector('button').textContent.trim() === 'Analyze'`)), api.slice(n5));
+  await js(`${sgCard}.querySelector('button').click()`);
+  await waitFor(text("Skills You Already Have"), 30000, "skill gap after Analyze (from the sidebar)");
+  check("…and clicking Analyze sends exactly 1 skill gap request", api.slice(n5).join() === "/api/skill-gap", api.slice(n5));
 
   await js(`${navBtn("Career Finder")}.click()`); await sleep(300);
   check("opening the form with saved results writes no draft; it shows the saved profile", (await draft()) === null && (await val("#student-name")) === "Amina Tariq", await draft());

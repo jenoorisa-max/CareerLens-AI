@@ -107,6 +107,7 @@ const ok14 = await runCheck("CV Improver: reuse, consent, content review, sugges
 const ok15 = await runCheck("CV PDF: placeholders block, approved content only, multi-page, preview, download, regenerate", "tests/browser/cv-pdf.browser.mts", { MOCK_DELAY_MS: "300" });
 const ok16 = await runCheck("Independent tools: Skill Gap and Roadmap without Career Finder, optional prefills", "tests/browser/tools.browser.mts", { MOCK_SKILLGAP: "ok", MOCK_DELAY_MS: "800" });
 const ok17 = await runCheck("CV Workspace persistence: refresh restores text-based work, no requests, file never stored, Clear CV data, size guard", "tests/browser/cv-persistence.browser.mts", { MOCK_DELAY_MS: "300" });
-const allOk = ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15 && ok16 && ok17;
+const ok18 = await runCheck("Opening Skill Gap or Roadmap sends no AI request (sidebar, mobile menu, Dashboard, Landing Page, Start from); buttons still generate", "tests/browser/navigation-requests.browser.mts", { MOCK_SKILLGAP: "ok", MOCK_DELAY_MS: "300" });
+const allOk = ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15 && ok16 && ok17 && ok18;
 console.log(`\nBROWSER CHECKS: ${allOk ? "all passed" : "FAILED"}`);
 process.exit(allOk ? 0 : 1);

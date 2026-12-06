@@ -139,8 +139,12 @@ try {
   const afterCareers = api.length;
   await nav("Skill Gap Analyzer");
   check("with matches: 'Start from' switch offered, matches view selected", (await text("Start from")) && (await js(`${btn("Career Finder matches")}.getAttribute('aria-pressed')`)) === "true");
+  await sleep(800);
+  check("matches view opened from the sidebar sends no request; it offers Analyze for the selected career",
+    api.length === afterCareers && (await js(`!!document.querySelector('[data-testid="sg-not-generated"] button')`)), api.slice(afterCareers));
+  await js(`document.querySelector('[data-testid="sg-not-generated"] button').click()`);
   await waitFor(`!!document.querySelector('[aria-label="Re-analyze skill gap for Mock Career 1"]') && document.body.innerText.includes('Core skills for Mock Career 1')`, 30000, "matches analysis");
-  check("matches view auto-loaded exactly one analysis for the selected career (unchanged behaviour), without practice projects",
+  check("clicking Analyze loads exactly one analysis for the selected career, without practice projects",
     api.slice(afterCareers).join() === "/api/skill-gap" && !(await text("Practice Projects")), api.slice(afterCareers));
   await js(`document.querySelector('[aria-label="Re-analyze skill gap for Mock Career 1"]').click()`);
   await waitFor(`document.querySelector('[role=status]')?.innerText.includes('Analyzing your skill gap for Mock Career 1')`, 5000, "re-analyze loading");
@@ -149,7 +153,7 @@ try {
   check("switching to own details mid-request shows the saved form and result", (await value("#sg-target-role")) === "UX Designer" && (await text("Mock practice project")));
   await js(`${btn("Career Finder matches")}.click()`);
   await waitFor(`document.body.innerText.includes('Core skills for Mock Career 1') && !document.querySelector('[aria-busy="true"]')`, 30000, "back to matches");
-  check("switching back reuses the in-flight request (no duplicate)", api.slice(afterCareers).join() === "/api/skill-gap,/api/skill-gap", api.slice(afterCareers));
+  check("switching back shows the running request's result (the switch itself sends nothing)", api.slice(afterCareers).join() === "/api/skill-gap,/api/skill-gap", api.slice(afterCareers));
   await nav("Dashboard");
   check("Dashboard skill-gap card follows the view the tool opens on (matches -> Mock Career 1)",
     (await js(`document.querySelector('main [data-tool="skill-gap"]').innerText.includes('ready for Mock Career 1')`)), await js(`document.querySelector('main [data-tool="skill-gap"]').innerText`));

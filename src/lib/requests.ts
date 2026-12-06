@@ -4,8 +4,9 @@
 //   reuse the running promise instead of sending another Gemini request.
 // - F2: a roadmap waits for the same career's in-flight skill gap and uses its
 //   result as context. It never starts a skill-gap request itself.
-// - F3: a request that just failed is not retried by navigation (tab or career
-//   switching). Deliberate actions (buttons) always retry.
+// - F3: a request that just failed is not retried by navigation (choosing
+//   another career inside a tool; opening a tool sends no request at all).
+//   Deliberate actions (buttons) always retry.
 //
 // Every key includes the session id. A session is one assessment: a profile
 // together with the career results generated for it. A new session starts when

@@ -296,19 +296,13 @@ export default function App() {
     void requests.generateRoadmap(career, options);
   };
 
-  // Tab switching is navigation: it auto-loads only results that were never
-  // attempted, and never re-sends a request that just failed (F3). A tool
-  // showing its own form (direct mode) never loads anything by itself.
+  // Opening a tool (sidebar, mobile menu, Dashboard tool cards, Landing Page)
+  // only shows it: never an AI request. A saved result is shown as it is;
+  // without one the tool shows its Analyze / Generate button. Requests come
+  // only from buttons the user presses (and the career buttons in a tool).
   const handleTabChange = (tab: ActiveTab) => {
     setErrorMessage(null);
     setActiveTab(tab);
-
-    if (!selectedCareer) return;
-    if (tab === "skill-gap" && tools.skillGapMode === "matches") {
-      void requests.analyzeSkillGap(selectedCareer, NAVIGATION);
-    } else if (tab === "roadmap" && tools.roadmapMode === "matches") {
-      void requests.generateRoadmap(selectedCareer, NAVIGATION);
-    }
   };
 
   // ----- Direct mode (each tool on its own) -----
@@ -316,16 +310,14 @@ export default function App() {
   const skillGapMode = effectiveMode(tools.skillGapMode, hasAssessment);
   const roadmapMode = effectiveMode(tools.roadmapMode, hasAssessment);
 
-  /** Switching views is navigation (same rules as switching tabs). */
+  /** The "Start from" switch only changes the view (same rule as opening a tool: no request). */
   const handleSkillGapMode = (mode: ToolMode) => {
     setErrorMessage(null);
     setTools((t) => ({ ...t, skillGapMode: mode }));
-    if (mode === "matches" && selectedCareer) void requests.analyzeSkillGap(selectedCareer, NAVIGATION);
   };
   const handleRoadmapMode = (mode: ToolMode) => {
     setErrorMessage(null);
     setTools((t) => ({ ...t, roadmapMode: mode }));
-    if (mode === "matches" && selectedCareer) void requests.generateRoadmap(selectedCareer, NAVIGATION);
   };
 
   // Sent through the shared coordinator: global cooldown, one request at a
@@ -402,7 +394,7 @@ export default function App() {
     });
 
   // Opens the application from the Landing Page, through the existing tab
-  // navigation (so cached results, F3 failure rules and F4 cooldown apply).
+  // navigation (which shows the tool and never sends an AI request).
   const openApp = (tab: ActiveTab = activeTab) => {
     if (window.location.hash !== APP_HASH) window.location.hash = APP_HASH;
     setView("app");

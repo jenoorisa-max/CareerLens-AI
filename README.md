@@ -297,8 +297,12 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
   and late responses from an older session are ignored.
 - **Roadmap context:** a roadmap waits for the same career's skill gap if it is still
   loading, and uses it as context.
-- **Failures:** switching tabs never automatically retries a failed request; buttons
-  (Re-analyze, Regenerate, Try again) retry deliberately.
+- **Opening a tool sends nothing:** opening Skill Gap Analyzer or Learning Roadmap
+  (sidebar, mobile menu, Dashboard, Landing Page) or switching its "Start from" view
+  never sends an AI request. A saved result is shown; otherwise the tool shows its
+  Analyze / Generate button. Requests come only from buttons the user presses.
+- **Failures:** choosing another career in a tool never automatically retries a failed
+  request; buttons (Re-analyze, Regenerate, Try again) retry deliberately.
 - **Cooldown:** after an HTTP **503 or 429**, all AI requests pause for **15 seconds**
   across all features. Buttons show "Try again in Ns". The cooldown survives a refresh.
 - **Client timeout:** 95 s, only as a safety net (the server always answers within 75 s).
