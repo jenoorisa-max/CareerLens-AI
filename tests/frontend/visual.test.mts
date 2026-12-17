@@ -92,8 +92,8 @@ check("Roadmap announces a finished roadmap, silent while loading",
 
 const landing = h((await import(`${root}/src/components/LandingPage.tsx`)).default, { onGetStarted: noop, onOpenFeature: noop });
 check("tagline and product name unchanged", /<h1[^>]*>Discover Your Career\.\s*<span[^>]*>Build Your Future\.<\/span><\/h1>/.test(landing) && landing.includes("CareerLens"), null);
-check("Landing: decorative step connector is outside the list (valid <ol>, 4 steps: 1, 2, then 4 columns)",
-  /aria-hidden="true" class="pointer-events-none absolute[^"]*border-dashed[^"]*xl:block/.test(landing) && (landing.match(/<ol class="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-4">([\s\S]*?)<\/ol>/)?.[1].match(/<li\b/g) ?? []).length === 4, null);
+check("Landing: decorative step connector is outside the list (valid <ol>, 5 steps: 1, 2, then 5 columns)",
+  /aria-hidden="true" class="pointer-events-none absolute[^"]*border-dashed[^"]*xl:block/.test(landing) && (landing.match(/<ol class="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-5">([\s\S]*?)<\/ol>/)?.[1].match(/<li\b/g) ?? []).length === 5, null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

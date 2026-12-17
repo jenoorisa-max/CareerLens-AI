@@ -31,10 +31,10 @@ check("mobile menu toggle is accessible (aria-expanded=false, aria-controls, lab
 check("mobile menu panel not rendered until opened", !html.includes('id="landing-mobile-menu"'), null);
 
 console.log("--- features, steps, value");
-for (const f of ["AI Career Finder", "Skill Gap Analyzer", "Personalized Learning Roadmap", "CV Workspace"]) {
+for (const f of ["AI Career Finder", "Skill Gap Analyzer", "Personalized Learning Roadmap", "CV Workspace", "Interview Preparation"]) {
   check(`feature card '${f}' with an 'Open ${f}' button`, text.includes(f) && html.includes(`aria-label="Open ${f}"`), null);
 }
-for (const s of ["Discover career opportunities", "Identify your skill gaps", "Follow your learning roadmap", "Build and improve your CV"]) {
+for (const s of ["Discover career opportunities", "Identify your skill gaps", "Follow your learning roadmap", "Build and improve your CV", "Practice for your interviews"]) {
   check(`how-it-works step '${s}'`, text.includes(s), null);
 }
 check("how-it-works: the Learning Roadmap step no longer mentions the CV (it has its own step)", !text.includes("Strengthen your CV") && text.includes("mark each stage complete as you progress."), null);
@@ -48,6 +48,12 @@ console.log("--- honesty rules (no fabricated content, no invented features)");
 check("no percentages or numeric claims ('%', 'users', 'students helped', ratings)", !/\d+\s*%|\b\d[\d,.]*\+?\s*(users|students|learners|careers matched|reviews)\b|★|out of 5/i.test(text), text.match(/\d+\s*%/)?.[0]);
 check("no testimonials or quotes from people", !/testimonial|“|”|said|— [A-Z][a-z]+ [A-Z]/i.test(text), null);
 check("no login / sign-up / account system invented", !/log ?in|sign ?in|sign ?up\b(?! required)|create (an )?account|password/i.test(text.replace(/No sign-up required/g, "")), null);
+{
+  const preview = html.match(/Example preview[\s\S]*?<\/section>/)?.[0] ?? "";
+  const badges = ["Career Finder", "Skill Gap", "Roadmap", "CV Workspace", "Interview"].filter((b) => new RegExp(`class="cl-badge"><svg[^>]*>[\\s\\S]*?</svg> ${b}<`).test(preview));
+  check("product preview shows all five tools (one tile each), in one row on wide screens", badges.length === 5 && preview.includes("lg:grid-cols-5"), badges);
+}
+check("how-it-works: 5 steps, one per tool", (html.match(/<ol class="cl-reveal-group relative grid[^"]*">([\s\S]*?)<\/ol>/)?.[1].match(/<li\b/g) ?? []).length === 5, null);
 check("product preview is labelled as an example and hidden from screen readers", html.includes("Example preview") && /aria-hidden="true"[^>]*>[\s\S]*Example preview/.test(html), null);
 check("AI guidance caveat present (alongside teachers, mentors, counsellors)", /alongside advice from teachers, mentors and career counsellors/.test(text), null);
 
