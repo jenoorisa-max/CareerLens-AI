@@ -12,6 +12,8 @@ import { cvPageWasOpen } from "./features/cv/cvPage";
 import DirectSkillGap from "./components/DirectSkillGap";
 import DirectRoadmap from "./components/DirectRoadmap";
 import InterviewPrep from "./components/InterviewPrep";
+import InterviewModes from "./components/InterviewModes";
+import InterviewGuidePage from "./components/InterviewGuide";
 import { toolStatuses } from "./lib/dashboard";
 import type {
   ActiveTab,
@@ -68,6 +70,16 @@ import {
 import type { InterviewSetup } from "./shared/interviewInputs";
 import { checkInterviewEvaluationShape, checkInterviewQuestionsShape } from "./shared/interviewResults";
 import type { InterviewEvaluation, InterviewQuestionSet } from "./types/interview";
+import {
+  EMPTY_GUIDE_DRAFT,
+  INTERVIEW_GUIDE_KEY,
+  guideRequest,
+  guideStatus,
+  loadGuideState,
+  saveGuideState,
+  type GuideState,
+} from "./lib/interviewGuide";
+import { checkInterviewGuideShape, type GuideSetup, type InterviewGuide } from "./shared/interviewGuide";
 
 /** URL hash of the application view; anything else shows the Landing Page. */
 const APP_HASH = "#/app";
@@ -143,6 +155,11 @@ export default function App() {
   const [interview, setInterview] = useState<InterviewState>(loadInterview);
   useEffect(() => saveInterview(interview), [interview]);
   const [interviewErrors, setInterviewErrors] = useState<{ generate: ToolError | null; evaluate: ToolError | null }>({ generate: null, evaluate: null });
+  // Interview Preparation mode (selection screen, Test Yourself or Get Suggestions)
+  // and the Get Suggestions guide, under their own key (src/lib/interviewGuide.ts).
+  const [interviewGuide, setInterviewGuide] = useState<GuideState>(loadGuideState);
+  useEffect(() => saveGuideState(interviewGuide), [interviewGuide]);
+  const [guideError, setGuideError] = useState<ToolError | null>(null);
   // Element to focus once the page it belongs to has rendered.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   useEffect(() => {
@@ -430,6 +447,32 @@ export default function App() {
     setInterview(INITIAL_INTERVIEW);
   };
 
+  // Get Suggestions: the whole guide (questions, suggested answers, why they
+  // work, pro tips, interview tips) is ONE request, sent only by Explore
+  // Interview Guide, through the same coordinator (cooldown, no duplicates).
+  const runInterviewGuide = (setup: GuideSetup) => {
+    if (requests.isSharedPending(INTERVIEW_GUIDE_KEY)) return;
+    setErrorMessage(null);
+    setGuideError(null);
+    const pending = requests.runShared<InterviewGuide>(INTERVIEW_GUIDE_KEY, () =>
+      postJSON<InterviewGuide>("/api/interview", guideRequest(setup), "Failed to prepare your interview guide."));
+    if (!pending) return; // cooldown: the button already shows the countdown
+    void pending.then((result) => {
+      if (result.ok && checkInterviewGuideShape(result.data) === null) {
+        setInterviewGuide((s) => ({ ...s, result: { setup, guide: result.data } }));
+        setFocusTarget("ig-result-title"); // keyboard and screen reader users land on the new guide
+      } else {
+        const message = result.ok ? "Unable to prepare your interview guide. Please try again." : result.message;
+        setGuideError({ message, daily: !result.ok && result.code === "daily_quota" });
+      }
+    });
+  };
+
+  const clearInterviewGuide = () => {
+    setGuideError(null);
+    setInterviewGuide((s) => ({ ...s, draft: EMPTY_GUIDE_DRAFT, result: null }));
+  };
+
   // Skill gap analyses the roadmap form can reuse: the direct one, and those
   // already made for the Career Finder matches.
   const reusableSkillGaps: Array<{ key: string; label: string; gap: SkillGapAnalysis; input: SkillGapInput | null }> = [
@@ -569,7 +612,7 @@ export default function App() {
       : activeTab === "roadmap"
       ? roadmapMode === "matches" ? selectedCareer?.title : tools.roadmap?.input.goal
       : activeTab === "interview"
-      ? interview.session?.result.role
+      ? interviewGuide.view === "guide" ? interviewGuide.result?.guide.role : interviewGuide.view === "test" ? interview.session?.result.role : undefined
       : undefined;
 
   if (view === "landing") {
@@ -602,7 +645,7 @@ export default function App() {
         selectedCareer={selectedCareer}
         hasSkillGap={Boolean(currentSkillGap || tools.skillGap)}
         hasRoadmap={Boolean(currentRoadmap || tools.roadmap)}
-        hasInterview={Boolean(interview.session)}
+        hasInterview={Boolean(interview.session || interviewGuide.result)}
         onReset={handleReset}
       />
 
@@ -687,7 +730,7 @@ export default function App() {
                   { skillGap: tools.skillGap?.result ?? null, roadmap: tools.roadmap },
                   { skillGap: skillGapMode, roadmap: roadmapMode },
                 ),
-                interview: interviewStatus(interview),
+                interview: interviewStatus(interview) ?? guideStatus(interviewGuide),
               }}
             />
           )}
@@ -813,24 +856,43 @@ export default function App() {
             />
           )}
           {activeTab === "interview" && (
-            <InterviewPrep
-              state={interview}
-              onDraftChange={(draft) => setInterview((s) => ({ ...s, draft }))}
-              isGenerating={requests.isSharedPending(INTERVIEW_QUESTIONS_KEY)}
-              generateError={interviewErrors.generate}
-              cooldownSeconds={cooldownSeconds}
-              onGenerate={runInterviewQuestions}
-              onClear={clearInterview}
-              careers={careerResults?.careers ?? []}
-              onUseCareer={(career) =>
-                setInterview((s) => ({ ...s, draft: draftWithRole(s.draft, career.title, `Career Finder match "${career.title}"`) }))
+            <InterviewModes
+              view={interviewGuide.view}
+              onViewChange={(view) => setInterviewGuide((s) => ({ ...s, view }))}
+              status={{ test: interviewStatus(interview), guide: guideStatus(interviewGuide) }}
+              test={
+                <InterviewPrep
+                  state={interview}
+                  onDraftChange={(draft) => setInterview((s) => ({ ...s, draft }))}
+                  isGenerating={requests.isSharedPending(INTERVIEW_QUESTIONS_KEY)}
+                  generateError={interviewErrors.generate}
+                  cooldownSeconds={cooldownSeconds}
+                  onGenerate={runInterviewQuestions}
+                  onClear={clearInterview}
+                  careers={careerResults?.careers ?? []}
+                  onUseCareer={(career) =>
+                    setInterview((s) => ({ ...s, draft: draftWithRole(s.draft, career.title, `Career Finder match "${career.title}"`) }))
+                  }
+                  onAnswerChange={(id, text) =>
+                    setInterview((s) => (s.session ? { ...s, session: withAnswer(s.session, id, text) } : s))
+                  }
+                  isEvaluating={requests.isSharedPending(INTERVIEW_EVALUATE_KEY)}
+                  evaluateError={interviewErrors.evaluate}
+                  onEvaluate={runInterviewEvaluation}
+                />
               }
-              onAnswerChange={(id, text) =>
-                setInterview((s) => (s.session ? { ...s, session: withAnswer(s.session, id, text) } : s))
+              guide={
+                <InterviewGuidePage
+                  state={interviewGuide}
+                  onDraftChange={(draft) => setInterviewGuide((s) => ({ ...s, draft }))}
+                  isLoading={requests.isSharedPending(INTERVIEW_GUIDE_KEY)}
+                  error={guideError}
+                  cooldownSeconds={cooldownSeconds}
+                  onGenerate={runInterviewGuide}
+                  onClear={clearInterviewGuide}
+                  careers={careerResults?.careers ?? []}
+                />
               }
-              isEvaluating={requests.isSharedPending(INTERVIEW_EVALUATE_KEY)}
-              evaluateError={interviewErrors.evaluate}
-              onEvaluate={runInterviewEvaluation}
             />
           )}
 

@@ -95,6 +95,40 @@ globalThis.fetch = (async (url: any, init?: any) => {
   // failure: MOCK_503 -> busy model (503); MOCK_DAILY -> free daily quota used
   // up (429). An answer containing MOCK_PARTIAL gets feedback that says nothing,
   // so the server drops it (a partial report).
+  // Interview Preparation, Get Suggestions: one guide echoing the typed role
+  // (6 questions, all four tip sections). Markers in the role pick a variant:
+  // MOCK_503 -> busy model (503); MOCK_DAILY -> daily quota (429);
+  // MOCK_MALFORMED -> too few questions (invalid shape, so the server retries
+  // once and then fails); MOCK_FIVE -> a valid guide with 5 questions.
+  if (body.includes("Create an interview preparation guide for a candidate")) {
+    const role = promptText().match(/preparing for this role: "([^"]*)"/)?.[1] ?? "";
+    if (role.includes("MOCK_503")) {
+      console.log("[mock] interview-guide -> 503");
+      return json({ error: { code: 503, message: "The model is overloaded", status: "UNAVAILABLE" } }, 503);
+    }
+    if (role.includes("MOCK_DAILY")) {
+      console.log("[mock] interview-guide -> 429 (daily)");
+      return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota.", details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        violations: [{ quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests", quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } }, 429);
+    }
+    const n = role.includes("MOCK_MALFORMED") ? 2 : role.includes("MOCK_FIVE") ? 5 : 6;
+    console.log(`[mock] interview-guide -> 200 (${n} questions)`);
+    return reply({
+      overview: `Mock guide overview for ${role}.`,
+      questions: Array.from({ length: n }, (_, i) => ({
+        question: `Mock guide question ${i + 1} for ${role}?`,
+        suggestedAnswer: `Mock suggested answer ${i + 1}. In [your university project] I worked on a task like this, and I would explain the steps clearly, with one concrete example and the result.`,
+        whyItWorks: `Mock why it works ${i + 1}.`,
+        proTip: `Mock pro tip ${i + 1}.`,
+      })),
+      tips: {
+        before: ["Mock before tip: research the company.", "Mock before tip: review the job description."],
+        during: ["Mock during tip: make eye contact.", "Mock during tip: give structured answers."],
+        after: ["Mock after tip: send a thank-you email."],
+        mistakes: ["Mock mistake: very long answers.", "Mock mistake: pretending to know."],
+      },
+    });
+  }
   if (body.includes("realistic interview questions for a candidate") || body.includes("Evaluate a candidate's answers to a practice interview")) {
     const prompt = promptText();
     const isQuestions = body.includes("realistic interview questions for a candidate");

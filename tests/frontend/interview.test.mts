@@ -217,8 +217,13 @@ const pageSrc = read("src/components/InterviewPrep.tsx");
 check("component has no fetch, effects or timers (requests only from the two buttons, via App)", !/fetch\(|useEffect|setTimeout|setInterval|postJSON/.test(pageSrc), null);
 check("typing an answer only updates state, never sends a request", /onChange=\{\(e\) => \{[\s\S]*?onAnswerChange\(q\.id, e\.target\.value\);\s*\}\}/.test(pageSrc), null);
 const app = read("src/App.tsx");
-check("App sends exactly two kinds of request, both through the shared coordinator (cooldown, no duplicates)",
-  /runShared<InterviewQuestionSet>\(INTERVIEW_QUESTIONS_KEY/.test(app) && /runShared<InterviewEvaluation>\(INTERVIEW_EVALUATE_KEY/.test(app) && (app.match(/"\/api\/interview"/g) ?? []).length === 2 &&
+// Test Yourself sends two kinds of request (questions, evaluation); Get Suggestions
+// sends one (the whole guide). All three go through the shared coordinator.
+check("App sends exactly three kinds of interview request (2 Test Yourself + 1 Get Suggestions), all through the shared coordinator (cooldown, no duplicates)",
+  /runShared<InterviewQuestionSet>\(INTERVIEW_QUESTIONS_KEY, \(\) =>\s*postJSON<InterviewQuestionSet>\("\/api\/interview", questionsRequest\(setup\)/.test(app) &&
+  /runShared<InterviewEvaluation>\(INTERVIEW_EVALUATE_KEY, \(\) =>\s*postJSON<InterviewEvaluation>\("\/api\/interview", body/.test(app) &&
+  /runShared<InterviewGuide>\(INTERVIEW_GUIDE_KEY, \(\) =>\s*postJSON<InterviewGuide>\("\/api\/interview", guideRequest\(setup\)/.test(app) &&
+  (app.match(/"\/api\/interview"/g) ?? []).length === 3 &&
   !/INTERVIEW_FEEDBACK_KEY|feedbackRequest/.test(app), null);
 check("a second Evaluate while one is pending is ignored", /if \(!session \|\| requests\.isSharedPending\(INTERVIEW_EVALUATE_KEY\)\) return;/.test(app), null);
 check("opening the tab only shows it (handleTabChange unchanged: no request)", /const handleTabChange = \(tab: ActiveTab\) => \{\s*setErrorMessage\(null\);\s*setActiveTab\(tab\);\s*\};/.test(app), null);

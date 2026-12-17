@@ -70,7 +70,8 @@ async function startServer() {
     res.status(result.status).json(result.body);
   });
 
-  // Interview Preparation: questions, then feedback on an answer (text only, global 1mb limit).
+  // Interview Preparation: practice questions and one evaluation of all answers (Test Yourself),
+  // or one interview guide (Get Suggestions). Text only, global 1mb limit.
   app.post("/api/interview", async (req, res) => {
     const result = await handleInterview(req.body);
     res.status(result.status).json(result.body);
