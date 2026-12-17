@@ -52,22 +52,22 @@ import {
 import type { RoadmapInput, SkillGapInput } from "./shared/toolInputs";
 import {
   INITIAL_INTERVIEW,
-  INTERVIEW_FEEDBACK_KEY,
+  INTERVIEW_EVALUATE_KEY,
   INTERVIEW_QUESTIONS_KEY,
   draftWithRole,
-  feedbackRequest,
+  evaluationRequest,
   interviewStatus,
   loadInterview,
   newSession,
   questionsRequest,
   saveInterview,
   withAnswer,
-  withReview,
+  withReport,
   type InterviewState,
 } from "./lib/interview";
 import type { InterviewSetup } from "./shared/interviewInputs";
-import { checkAnswerFeedbackShape, checkInterviewQuestionsShape } from "./shared/interviewResults";
-import type { AnswerFeedback, InterviewQuestion, InterviewQuestionSet } from "./types/interview";
+import { checkInterviewEvaluationShape, checkInterviewQuestionsShape } from "./shared/interviewResults";
+import type { InterviewEvaluation, InterviewQuestionSet } from "./types/interview";
 
 /** URL hash of the application view; anything else shows the Landing Page. */
 const APP_HASH = "#/app";
@@ -138,13 +138,11 @@ export default function App() {
   const setPendingSkill = (tool: "skillGap" | "roadmap", value: string) =>
     setTools((t) => ({ ...t, pendingSkills: { ...t.pendingSkills, [tool]: value } }));
 
-  // Interview Preparation: form, questions, answers and feedback, kept in this
+  // Interview Preparation: form, questions, answers and the report, kept in this
   // tab under its own key (src/lib/interview.ts), separate from every other tool.
   const [interview, setInterview] = useState<InterviewState>(loadInterview);
   useEffect(() => saveInterview(interview), [interview]);
-  const [interviewErrors, setInterviewErrors] = useState<{ generate: ToolError | null; feedback: Record<string, ToolError> }>({ generate: null, feedback: {} });
-  // The question whose answer is being reviewed (one review at a time).
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [interviewErrors, setInterviewErrors] = useState<{ generate: ToolError | null; evaluate: ToolError | null }>({ generate: null, evaluate: null });
   // Element to focus once the page it belongs to has rendered.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   useEffect(() => {
@@ -380,12 +378,13 @@ export default function App() {
   };
 
   // ----- Interview Preparation -----
-  // Both requests go through the shared coordinator (global cooldown, no
-  // duplicates; a 429/503 starts the same cooldown as everywhere else). They are
-  // sent only by the Generate and Get feedback buttons, never by navigation.
+  // A complete interview takes two requests: Generate questions, then Evaluate
+  // My Interview (every answer in one request). Both go through the shared
+  // coordinator (global cooldown, no duplicates; a 429/503 starts the same
+  // cooldown as everywhere else). Nothing is sent by navigation or typing.
   const runInterviewQuestions = (setup: InterviewSetup) => {
     setErrorMessage(null);
-    setInterviewErrors({ generate: null, feedback: {} });
+    setInterviewErrors({ generate: null, evaluate: null });
     const pending = requests.runShared<InterviewQuestionSet>(INTERVIEW_QUESTIONS_KEY, () =>
       postJSON<InterviewQuestionSet>("/api/interview", questionsRequest(setup), "Failed to generate interview questions."));
     if (!pending) return; // cooldown: the button already shows the countdown
@@ -399,35 +398,35 @@ export default function App() {
     });
   };
 
-  const runInterviewFeedback = (question: InterviewQuestion) => {
+  // The page checks the answers first (same rules as the server).
+  const runInterviewEvaluation = () => {
     const session = interview.session;
-    if (!session || reviewingId) return;
-    const answer = session.answers[question.id] ?? "";
+    if (!session || requests.isSharedPending(INTERVIEW_EVALUATE_KEY)) return;
+    const body = evaluationRequest(session);
+    if (body.details.items.length === 0) return;
+    // The answers exactly as sent (the answer boxes are locked while evaluating).
+    const snapshot = { ...session.answers };
     setErrorMessage(null);
-    setInterviewErrors((e) => {
-      const { [question.id]: _cleared, ...rest } = e.feedback;
-      return { ...e, feedback: rest };
-    });
-    const pending = requests.runShared<AnswerFeedback>(INTERVIEW_FEEDBACK_KEY, () =>
-      postJSON<AnswerFeedback>("/api/interview", feedbackRequest(session.setup, question, answer), "Failed to review your answer."));
+    setInterviewErrors((e) => ({ ...e, evaluate: null }));
+    const pending = requests.runShared<InterviewEvaluation>(INTERVIEW_EVALUATE_KEY, () =>
+      postJSON<InterviewEvaluation>("/api/interview", body, "Failed to evaluate your interview."));
     if (!pending) return;
-    setReviewingId(question.id);
     void pending.then((result) => {
-      setReviewingId(null);
-      if (result.ok && checkAnswerFeedbackShape(result.data) === null) {
+      if (result.ok && checkInterviewEvaluationShape(result.data) === null) {
         // Only for the same question set (it may have been cleared meanwhile).
         setInterview((s) => s.session && s.session.result === session.result
-          ? { ...s, session: withReview(s.session, question.id, answer, result.data) }
+          ? { ...s, session: withReport(s.session, snapshot, result.data) }
           : s);
+        setFocusTarget("iv-report-title"); // keyboard and screen reader users land on the new report
       } else {
-        const message = result.ok ? "Unable to review your answer right now. Please try again." : result.message;
-        setInterviewErrors((e) => ({ ...e, feedback: { ...e.feedback, [question.id]: { message, daily: !result.ok && result.code === "daily_quota" } } }));
+        const message = result.ok ? "Unable to evaluate your interview right now. Please try again." : result.message;
+        setInterviewErrors((e) => ({ ...e, evaluate: { message, daily: !result.ok && result.code === "daily_quota" } }));
       }
     });
   };
 
   const clearInterview = () => {
-    setInterviewErrors({ generate: null, feedback: {} });
+    setInterviewErrors({ generate: null, evaluate: null });
     setInterview(INITIAL_INTERVIEW);
   };
 
@@ -829,9 +828,9 @@ export default function App() {
               onAnswerChange={(id, text) =>
                 setInterview((s) => (s.session ? { ...s, session: withAnswer(s.session, id, text) } : s))
               }
-              onRequestFeedback={runInterviewFeedback}
-              reviewingId={reviewingId}
-              feedbackErrors={interviewErrors.feedback}
+              isEvaluating={requests.isSharedPending(INTERVIEW_EVALUATE_KEY)}
+              evaluateError={interviewErrors.evaluate}
+              onEvaluate={runInterviewEvaluation}
             />
           )}
 

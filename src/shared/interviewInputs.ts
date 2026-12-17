@@ -1,5 +1,5 @@
-// Inputs for Interview Preparation: practice questions for a role, then
-// feedback on the user's own answers. Shared by the server (reject bad API
+// Inputs for Interview Preparation: practice questions for a role, then one
+// evaluation of all the user's answers together. Shared by the server (reject bad API
 // input with a 400) and the browser (form limits, validating restored data),
 // so both enforce exactly the same rules and messages.
 // Pure TypeScript with no runtime imports (safe in the browser bundle).
@@ -24,13 +24,15 @@ export const INTERVIEW_LIMITS = {
   role: 150,
   /** Optional topics or job details to focus the questions on. */
   focus: 1000,
-  /** A question sent back for feedback (generated questions are trimmed to this). */
+  /** A question sent back for evaluation (generated questions are trimmed to this). */
   question: 500,
   answer: 3000,
-  /** Shorter answers cannot get useful feedback (saves a request). */
+  /** Shorter answers cannot get useful feedback (they are not sent). */
   minAnswer: 20,
-  /** Questions generated per set. */
+  /** Questions generated per set (also the most answers evaluated together). */
   questionCount: 6,
+  /** All answers of one evaluation together (keeps the single request small and fast). */
+  totalAnswers: 12000,
 } as const;
 
 export interface InterviewSetup {
@@ -42,14 +44,22 @@ export interface InterviewSetup {
   focus: string;
 }
 
-export interface AnswerInput {
-  role: string;
-  experienceLevel: string;
-  interviewType: InterviewType;
+/** One answered question in an evaluation request. Unanswered questions are never sent. */
+export interface EvaluationItem {
+  /** The question id ("q1"...), used to match the feedback to the question. */
+  id: string;
   question: string;
   /** "" when unknown. */
   category: QuestionCategory | "";
   answer: string;
+}
+
+/** Every answered question of one interview, evaluated together in one request. */
+export interface EvaluationInput {
+  role: string;
+  experienceLevel: string;
+  interviewType: InterviewType;
+  items: EvaluationItem[];
 }
 
 export type InterviewValidation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -88,26 +98,56 @@ export function validateInterviewSetup(input: unknown): InterviewValidation<Inte
   return { ok: true, value: { ...common.value, focus } };
 }
 
-export function validateAnswerInput(input: unknown): InterviewValidation<AnswerInput> {
+/** Problem with a (non-empty) answer, or null. Same rule in the browser and on the server. */
+export function answerProblem(answer: string): string | null {
+  const L = INTERVIEW_LIMITS;
+  const a = text(answer);
+  if (!a) return null;
+  if (a.length < L.minAnswer) {
+    return `Please write a little more (at least ${L.minAnswer} characters) so the feedback can be useful, or clear it to skip this question.`;
+  }
+  if (a.length > L.answer) return `Your answer must be ${L.answer.toLocaleString("en-US")} characters or fewer.`;
+  return null;
+}
+
+export const EVALUATION_MESSAGES = {
+  noAnswers: "Please answer at least one question before evaluating your interview.",
+  tooMany: "Too many answers in one evaluation. Please generate questions again.",
+  badQuestions: "The interview questions are invalid. Please generate questions again.",
+  tooLong: `Your answers are too long together. Please keep them under ${INTERVIEW_LIMITS.totalAnswers.toLocaleString("en-US")} characters in total.`,
+} as const;
+
+const QUESTION_ID = /^q[1-9]\d?$/;
+
+export function validateEvaluationInput(input: unknown): InterviewValidation<EvaluationInput> {
   const b = asRecord(input);
   const common = checkCommon(b);
   if (!common.ok) return common;
   const L = INTERVIEW_LIMITS;
+  if (!Array.isArray(b.items) || b.items.length === 0) return { ok: false, error: EVALUATION_MESSAGES.noAnswers };
+  if (b.items.length > L.questionCount) return { ok: false, error: EVALUATION_MESSAGES.tooMany };
 
-  const question = text(b.question);
-  if (!question) return { ok: false, error: "The interview question is missing. Please generate questions again." };
-  if (question.length > L.question) return { ok: false, error: `The interview question must be ${L.question} characters or fewer.` };
-
-  const rawCategory = text(b.category);
-  const category = isOneOf(rawCategory, QUESTION_CATEGORIES) ? rawCategory : "";
-
-  const answer = text(b.answer);
-  if (!answer) return { ok: false, error: "Please write your answer before asking for feedback." };
-  if (answer.length < L.minAnswer) {
-    return { ok: false, error: `Please write a little more (at least ${L.minAnswer} characters) so the feedback can be useful.` };
+  const items: EvaluationItem[] = [];
+  const ids = new Set<string>();
+  let total = 0;
+  for (const raw of b.items) {
+    const r = asRecord(raw);
+    const id = text(r.id);
+    const question = text(r.question);
+    if (!QUESTION_ID.test(id) || ids.has(id) || !question || question.length > L.question) {
+      return { ok: false, error: EVALUATION_MESSAGES.badQuestions };
+    }
+    ids.add(id);
+    const rawCategory = text(r.category);
+    const category = isOneOf(rawCategory, QUESTION_CATEGORIES) ? rawCategory : "";
+    const answer = text(r.answer);
+    // Unanswered questions are skipped by the page; an empty answer is never evaluated.
+    if (!answer) return { ok: false, error: `Question ${id.slice(1)} has no answer. Unanswered questions are skipped, not evaluated.` };
+    const problem = answerProblem(answer);
+    if (problem) return { ok: false, error: `Question ${id.slice(1)}: ${problem}` };
+    total += answer.length;
+    items.push({ id, question, category, answer });
   }
-  if (answer.length > L.answer) {
-    return { ok: false, error: `Your answer must be ${L.answer.toLocaleString("en-US")} characters or fewer.` };
-  }
-  return { ok: true, value: { ...common.value, question, category, answer } };
+  if (total > L.totalAnswers) return { ok: false, error: EVALUATION_MESSAGES.tooLong };
+  return { ok: true, value: { ...common.value, items } };
 }

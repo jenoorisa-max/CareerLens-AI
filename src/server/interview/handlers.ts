@@ -3,25 +3,26 @@
 // src/server/handlers.ts: takes the parsed JSON body, returns a status + JSON
 // body, never throws. Gemini is called only through generateStructuredJSON().
 //
-// Body: { mode: "questions", details: InterviewSetup }
-//    or { mode: "feedback", details: AnswerInput }
+// Two requests make a complete interview:
+//   { mode: "questions", details: InterviewSetup }   -> the question set
+//   { mode: "evaluate",  details: EvaluationInput }  -> every answered question
+//                                                       evaluated in ONE request
 import { formatGeminiError, generateStructuredJSON } from "../gemini.ts";
 import type { HandlerResult } from "../handlers.ts";
-import { validateAnswerInput, validateInterviewSetup } from "../../shared/interviewInputs.ts";
+import { validateEvaluationInput, validateInterviewSetup } from "../../shared/interviewInputs.ts";
 import {
-  checkAnswerFeedbackShape,
+  checkInterviewEvaluationShape,
   checkInterviewQuestionsShape,
-  isUsableFeedback,
-  sanitizeAnswerFeedback,
+  sanitizeInterviewEvaluation,
   sanitizeQuestionSet,
 } from "../../shared/interviewResults.ts";
-import { INTERVIEW_SYSTEM_INSTRUCTION, buildFeedbackPrompt, buildQuestionsPrompt } from "./prompts.ts";
-import { answerFeedbackSchema, interviewQuestionsSchema } from "./schemas.ts";
+import { INTERVIEW_SYSTEM_INSTRUCTION, buildEvaluationPrompt, buildQuestionsPrompt } from "./prompts.ts";
+import { interviewEvaluationSchema, interviewQuestionsSchema } from "./schemas.ts";
 
 export const INTERVIEW_MESSAGES = {
   unknownMode: "Unknown interview request.",
   noQuestions: "Unable to generate interview questions. Please try again.",
-  noFeedback: "Unable to review your answer right now. Please try again.",
+  noEvaluation: "Unable to evaluate your interview right now. Please try again.",
 } as const;
 
 type Rec = Record<string, unknown>;
@@ -51,17 +52,21 @@ export async function handleInterview(input: unknown): Promise<HandlerResult> {
       return { status: 200, body: { data } };
     }
 
-    if (body.mode === "feedback") {
-      const answer = validateAnswerInput(body.details);
-      if (!answer.ok) return { status: 400, body: { error: answer.error } };
+    if (body.mode === "evaluate") {
+      const checked = validateEvaluationInput(body.details);
+      if (!checked.ok) return { status: 400, body: { error: checked.error } };
+      const ids = checked.value.items.map((item) => item.id);
       const raw = await generateStructuredJSON<unknown>({
         systemInstruction: INTERVIEW_SYSTEM_INSTRUCTION,
-        prompt: buildFeedbackPrompt(answer.value),
-        responseSchema: answerFeedbackSchema,
-        validate: checkAnswerFeedbackShape,
+        prompt: buildEvaluationPrompt(checked.value),
+        responseSchema: interviewEvaluationSchema,
+        // An evaluation missing an answered question is malformed: retried once.
+        validate: (data) => checkInterviewEvaluationShape(data, ids),
       });
-      const data = sanitizeAnswerFeedback(raw);
-      if (!isUsableFeedback(data)) return { status: 502, body: { error: INTERVIEW_MESSAGES.noFeedback } };
+      const data = sanitizeInterviewEvaluation(raw, ids);
+      // Partial results are kept (the page says which answers were not evaluated);
+      // a reply with no usable feedback at all is an error.
+      if (data.evaluations.length === 0) return { status: 502, body: { error: INTERVIEW_MESSAGES.noEvaluation } };
       return { status: 200, body: { data } };
     }
 

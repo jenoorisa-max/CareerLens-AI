@@ -3,12 +3,14 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  ClipboardCheck,
   Compass,
   Info,
   Lightbulb,
   Loader2,
   MessageSquareText,
   Sparkles,
+  Target,
   Trash2,
 } from "lucide-react";
 import InterviewFeedback from "./InterviewFeedback";
@@ -16,15 +18,23 @@ import {
   INTERVIEW_LEVELS,
   INTERVIEW_LIMITS,
   INTERVIEW_TYPES,
-  validateAnswerInput,
   validateInterviewSetup,
   type InterviewSetup,
   type InterviewType,
 } from "../shared/interviewInputs";
-import { reviewIsOutdated, setupMatchesDraft, type InterviewDraft, type InterviewState } from "../lib/interview";
+import {
+  answerChangedSinceReport,
+  answerNotEvaluated,
+  answeredCount,
+  checkAnswersForEvaluation,
+  evaluatedCount,
+  needsEvaluation,
+  setupMatchesDraft,
+  type InterviewDraft,
+  type InterviewState,
+} from "../lib/interview";
 import type { ToolError } from "../lib/tools";
 import type { CareerRecommendation } from "../types/career";
-import type { InterviewQuestion } from "../types/interview";
 
 interface InterviewPrepProps {
   state: InterviewState;
@@ -39,11 +49,13 @@ interface InterviewPrepProps {
   /** Optional prefill: Career Finder matches (empty when there are none). */
   careers: CareerRecommendation[];
   onUseCareer: (career: CareerRecommendation) => void;
+  /** Typing only updates the answer in this tab: it never sends a request. */
   onAnswerChange: (questionId: string, text: string) => void;
-  onRequestFeedback: (question: InterviewQuestion) => void;
-  /** The question whose answer is being reviewed (one at a time), or null. */
-  reviewingId: string | null;
-  feedbackErrors: Record<string, ToolError>;
+  /** All answers are being evaluated (one request). */
+  isEvaluating: boolean;
+  evaluateError: ToolError | null;
+  /** Evaluates every answered question in one request (answers already checked here). */
+  onEvaluate: () => void;
 }
 
 const INPUT = "cl-input aria-[invalid=true]:border-red-500";
@@ -66,21 +78,25 @@ function fieldFor(message: string | null): string | null {
 
 /**
  * Interview Preparation: practice questions for a role, the user's own
- * answers, and structured feedback on each answer. Works on its own; a Career
- * Finder match can optionally fill in the role. AI requests are sent only by
- * the Generate and Get feedback buttons.
+ * answers, and one report that evaluates all of them together. Works on its
+ * own; a Career Finder match can optionally fill in the role. AI requests are
+ * sent only by Generate questions and Evaluate My Interview: two requests for a
+ * complete interview.
  */
 export default function InterviewPrep({
   state, onDraftChange, isGenerating, generateError, cooldownSeconds, onGenerate, onClear, careers, onUseCareer,
-  onAnswerChange, onRequestFeedback, reviewingId, feedbackErrors,
+  onAnswerChange, isEvaluating, evaluateError, onEvaluate,
 }: InterviewPrepProps) {
   const { draft, session } = state;
   const [formError, setFormError] = useState<string | null>(null);
   const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
+  const [evaluateCheck, setEvaluateCheck] = useState<string | null>(null);
   const [cleared, setCleared] = useState(false);
 
-  const busy = isGenerating || reviewingId !== null;
+  const busy = isGenerating || isEvaluating;
   const coolingDown = cooldownSeconds > 0;
+  // The free daily quota is shared: after it runs out, both AI buttons say so.
+  const dailyLimit = Boolean(generateError?.daily || evaluateError?.daily);
   const stale = Boolean(session) && !setupMatchesDraft(session!.setup, draft);
   const hasData = Boolean(session) || Boolean(draft.role || draft.experienceLevel || draft.focus || draft.source) || draft.interviewType !== "Mixed";
   const errorField = fieldFor(formError);
@@ -94,6 +110,7 @@ export default function InterviewPrep({
   function clear() {
     setFormError(null);
     setAnswerErrors({});
+    setEvaluateCheck(null);
     onClear();
     setCleared(true);
     document.getElementById("iv-role")?.focus();
@@ -110,24 +127,24 @@ export default function InterviewPrep({
     }
     setFormError(null);
     setAnswerErrors({});
+    setEvaluateCheck(null);
     onGenerate(checked.value);
   }
 
-  function requestFeedback(question: InterviewQuestion) {
+  function evaluate() {
     if (!session) return;
-    const answer = session.answers[question.id] ?? "";
-    // Same rules as the server: an answer that cannot get useful feedback is never sent.
-    const checked = validateAnswerInput({ ...session.setup, question: question.question, category: question.category, answer });
+    // Same rules as the server: nothing that cannot get useful feedback is sent.
+    const checked = checkAnswersForEvaluation(session);
     if (!checked.ok) {
-      setAnswerErrors((m) => ({ ...m, [question.id]: checked.error }));
-      document.getElementById(`iv-answer-${question.id}`)?.focus();
+      setAnswerErrors(checked.questionErrors);
+      setEvaluateCheck(checked.error);
+      const first = session.result.questions.find((q) => checked.questionErrors[q.id]) ?? (answeredCount(session) === 0 ? session.result.questions[0] : undefined);
+      document.getElementById(first ? `iv-answer-${first.id}` : "iv-evaluate-btn")?.focus();
       return;
     }
-    setAnswerErrors((m) => {
-      const { [question.id]: _removed, ...rest } = m;
-      return rest;
-    });
-    onRequestFeedback(question);
+    setAnswerErrors({});
+    setEvaluateCheck(null);
+    onEvaluate();
   }
 
   const fieldError = (id: string) => errorField === id && formError ? (
@@ -136,13 +153,19 @@ export default function InterviewPrep({
     </p>
   ) : null;
 
-  const reviewedCount = session ? session.result.questions.filter((q) => session.reviews[q.id]).length : 0;
+  const total = session ? session.result.questions.length : 0;
+  const answered = session ? answeredCount(session) : 0;
+  const evaluated = session ? evaluatedCount(session) : 0;
+  const report = session?.report ?? null;
+  const canEvaluate = Boolean(session) && needsEvaluation(session!);
   const announcement = cleared
     ? "Interview preparation cleared."
-    : reviewingId
+    : isGenerating || isEvaluating
     ? ""
-    : !isGenerating && session
-    ? `${session.result.questions.length} interview questions for ${session.result.role} are ready. ${reviewedCount} reviewed.`
+    : report
+    ? `Your interview report is ready: ${evaluated} of ${total} answers evaluated.`
+    : session
+    ? `${total} interview questions for ${session.result.role} are ready.`
     : "";
 
   return (
@@ -152,8 +175,8 @@ export default function InterviewPrep({
           <p className="cl-eyebrow">Interview Preparation</p>
           <h1 className="mt-2 text-heading font-bold text-ink">Practice Interviews with AI Feedback</h1>
           <p className="mt-2 text-ink-muted">
-            Choose a role and interview type to get realistic practice questions. Write your own answers and get
-            constructive feedback on each one, with a stronger sample answer to learn from. Works on its own: no other tool is needed.
+            Choose a role and interview type to get realistic practice questions. Write your own answers, then get one
+            interview report with constructive feedback and a stronger sample answer for each. Works on its own: no other tool is needed.
           </p>
         </div>
       </section>
@@ -263,7 +286,7 @@ export default function InterviewPrep({
               {session && (
                 <p className="flex items-start gap-2" id="iv-replace-note">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                  Generating new questions replaces the current questions, your answers and their feedback.
+                  Generating new questions replaces the current questions, your answers and your report.
                 </p>
               )}
             </div>
@@ -272,12 +295,12 @@ export default function InterviewPrep({
                 aria-describedby="iv-clear-help" data-testid="iv-clear">
                 <Trash2 className="h-4 w-4" aria-hidden="true" /> Clear all
               </button>
-              <span id="iv-clear-help" className="sr-only">Removes the details you entered, the questions, your answers and their feedback from this browser tab.</span>
+              <span id="iv-clear-help" className="sr-only">Removes the details you entered, the questions, your answers and your report from this browser tab.</span>
               <button type="submit" disabled={busy || coolingDown} className="cl-btn cl-btn-primary shrink-0 px-6 py-3"
                 aria-describedby={session ? "iv-replace-note" : undefined}>
                 {isGenerating ? (
                   <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Generating...</>
-                ) : coolingDown && generateError?.daily ? (
+                ) : coolingDown && dailyLimit ? (
                   <span>Daily AI limit reached</span>
                 ) : coolingDown ? (
                   <span>Try again in {cooldownSeconds}s</span>
@@ -354,7 +377,7 @@ export default function InterviewPrep({
                 </ul>
               </div>
               <p className="shrink-0 text-sm font-semibold text-ink-muted" data-testid="iv-progress">
-                {reviewedCount} of {session.result.questions.length} answers reviewed
+                {answered} of {total} answered
               </p>
             </div>
             {session.result.overview && (
@@ -363,30 +386,33 @@ export default function InterviewPrep({
                 <span>{session.result.overview}</span>
               </p>
             )}
-            <p className="mt-3 text-xs text-ink-muted">Answer as you would in the interview, then select Get feedback. Answers are reviewed one at a time.</p>
+            <p className="mt-3 text-xs text-ink-muted">
+              Answer as you would in the interview, then select Evaluate My Interview below. All your answers are evaluated
+              together; questions you leave empty are skipped.
+            </p>
           </div>
 
           <ol className="space-y-4">
             {session.result.questions.map((q, index) => {
               const answer = session.answers[q.id] ?? "";
-              const review = session.reviews[q.id];
-              const outdated = reviewIsOutdated(session, q.id);
-              const reviewing = reviewingId === q.id;
-              const otherReviewing = reviewingId !== null && !reviewing;
-              const upToDate = Boolean(review) && !outdated;
-              const error = feedbackErrors[q.id];
               const answerError = answerErrors[q.id];
-              const describedBy = [`iv-count-${q.id}`, answerError ? `iv-answer-error-${q.id}` : "", otherReviewing || upToDate ? `iv-feedback-help-${q.id}` : ""]
-                .filter(Boolean).join(" ");
+              const evaluatedNow = Boolean(report?.feedback[q.id]) && !answerChangedSinceReport(session, q.id);
+              const changed = Boolean(report) && answerChangedSinceReport(session, q.id);
+              const describedBy = [`iv-count-${q.id}`, answerError ? `iv-answer-error-${q.id}` : ""].filter(Boolean).join(" ");
               return (
                 <li key={q.id}>
                   <article className="cl-card p-5 sm:p-6" aria-labelledby={`iv-q-${q.id}`} data-question={q.id}>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-ink-muted">Question {index + 1}</span>
                       <span className={`cl-badge ${q.category === "Technical" ? "" : "bg-canvas text-ink"}`}>{q.category}</span>
-                      {review && !outdated && (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Reviewed
+                      {evaluatedNow && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700" data-testid={`iv-evaluated-${q.id}`}>
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Evaluated
+                        </span>
+                      )}
+                      {changed && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800" data-testid={`iv-changed-${q.id}`}>
+                          <Info className="h-3.5 w-3.5" aria-hidden="true" /> Changed since your report
                         </span>
                       )}
                     </div>
@@ -407,12 +433,13 @@ export default function InterviewPrep({
                           {answer.length.toLocaleString()}/{INTERVIEW_LIMITS.answer.toLocaleString()}
                         </span>
                       </div>
-                      <textarea id={`iv-answer-${q.id}`} rows={5} value={answer} maxLength={INTERVIEW_LIMITS.answer} disabled={reviewing}
+                      <textarea id={`iv-answer-${q.id}`} rows={5} value={answer} maxLength={INTERVIEW_LIMITS.answer} disabled={isEvaluating}
                         onChange={(e) => {
                           if (answerError) setAnswerErrors((m) => { const { [q.id]: _r, ...rest } = m; return rest; });
+                          if (evaluateCheck) setEvaluateCheck(null);
                           onAnswerChange(q.id, e.target.value);
                         }}
-                        placeholder="Write your answer here, as you would say it in the interview."
+                        placeholder="Write your answer here, as you would say it in the interview. Leave it empty to skip this question."
                         aria-invalid={Boolean(answerError)} aria-describedby={describedBy} className={`${INPUT} mt-2 resize-y`} />
                       {answerError && (
                         <p id={`iv-answer-error-${q.id}`} role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-700">
@@ -420,63 +447,153 @@ export default function InterviewPrep({
                         </p>
                       )}
                     </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
 
-                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <p id={`iv-feedback-help-${q.id}`} className="text-xs text-ink-muted">
-                        {otherReviewing
-                          ? "Another answer is being reviewed. Answers are reviewed one at a time."
-                          : upToDate
-                          ? "Feedback below is for this answer. Edit your answer to get new feedback."
-                          : ""}
-                      </p>
-                      <button type="button" onClick={() => requestFeedback(q)}
-                        disabled={reviewing || otherReviewing || isGenerating || coolingDown || upToDate}
-                        className="cl-btn cl-btn-secondary shrink-0 self-start sm:self-auto" data-testid={`iv-feedback-${q.id}`}>
-                        {reviewing ? (
-                          <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Reviewing your answer...</>
-                        ) : coolingDown && error?.daily ? (
-                          <span>Daily AI limit reached</span>
-                        ) : coolingDown ? (
-                          <span>Try again in {cooldownSeconds}s</span>
-                        ) : (
-                          <><MessageSquareText className="h-4 w-4 text-primary" aria-hidden="true" /><span>{review ? "Get new feedback" : "Get feedback"}</span></>
-                        )}
-                      </button>
-                    </div>
+          <section className="cl-card p-5 sm:p-6" aria-labelledby="iv-evaluate-title" data-testid="iv-evaluate-panel">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 id="iv-evaluate-title" className="font-display text-base font-bold text-ink">Evaluate your interview</h3>
+                <p id="iv-evaluate-help" className="mt-1 text-sm text-ink-muted">
+                  {isEvaluating
+                    ? "Your answers can't be edited until the evaluation finishes."
+                    : report && !canEvaluate
+                    ? "Your report below is up to date. Edit an answer to evaluate your interview again."
+                    : report
+                    ? "You changed answers since your report. Evaluate again to update it."
+                    : `${answered} of ${total} questions answered. All answers are evaluated together; unanswered questions are skipped.`}
+                </p>
+              </div>
+              <button id="iv-evaluate-btn" type="button" onClick={evaluate} aria-describedby="iv-evaluate-help"
+                disabled={isEvaluating || isGenerating || coolingDown || !canEvaluate}
+                className="cl-btn cl-btn-primary shrink-0 px-6 py-3" data-testid="iv-evaluate">
+                {isEvaluating ? (
+                  <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Evaluating...</>
+                ) : coolingDown && dailyLimit ? (
+                  <span>Daily AI limit reached</span>
+                ) : coolingDown ? (
+                  <span>Try again in {cooldownSeconds}s</span>
+                ) : (
+                  <><ClipboardCheck className="h-4 w-4" aria-hidden="true" /><span>{report ? "Re-evaluate My Interview" : "Evaluate My Interview"}</span></>
+                )}
+              </button>
+            </div>
 
-                    {reviewing && (
-                      <div role="status" className="mt-4 rounded-control border border-line bg-canvas p-4">
-                        <p className="text-sm font-semibold text-ink">Reviewing your answer...</p>
-                        <p className="text-xs text-ink-muted">Checking relevance, depth, structure and examples.</p>
-                        <div className="cl-loading-bar mt-3" aria-hidden="true" />
-                      </div>
-                    )}
+            {evaluateCheck && !isEvaluating && (
+              <p role="alert" className="mt-4 flex items-start gap-2 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700" data-testid="iv-evaluate-check">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{evaluateCheck}
+              </p>
+            )}
 
-                    {!reviewing && error && (
-                      <div role="alert" className="mt-4 flex items-start gap-2 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" data-testid={`iv-feedback-error-${q.id}`}>
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-                        <span>
-                          {error.message}{" "}
-                          {error.daily
-                            ? "Your answer is kept, so you can ask for feedback as soon as the daily limit resets."
-                            : `Your answer is kept. You can try again${coolingDown ? ` in ${cooldownSeconds}s` : ""}.`}
-                        </span>
-                      </div>
-                    )}
+            {isEvaluating && (
+              <div role="status" className="mt-4 rounded-control border border-line bg-canvas p-4" aria-busy="true">
+                <p className="text-sm font-semibold text-ink">Evaluating your interview ({answered} {answered === 1 ? "answer" : "answers"})...</p>
+                <p className="text-xs text-ink-muted">Checking each answer for relevance, depth, structure and examples. This usually takes 10 to 30 seconds.</p>
+                <div className="cl-loading-bar mt-3" aria-hidden="true" />
+              </div>
+            )}
 
-                    {!reviewing && review && (
-                      <section className="mt-5 border-t border-line pt-5" aria-labelledby={`iv-fb-title-${q.id}`}>
-                        <h4 id={`iv-fb-title-${q.id}`} className="font-display text-base font-bold text-ink">Feedback on your answer</h4>
-                        {outdated && (
-                          <p className="mt-2 flex items-start gap-2 rounded-control border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-ink" data-testid={`iv-outdated-${q.id}`}>
+            {!isEvaluating && evaluateError && (
+              <div role="alert" className="mt-4 flex items-start gap-2 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" data-testid="iv-evaluate-error">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold">Your interview wasn&apos;t evaluated. </span>
+                  {evaluateError.message}{" "}
+                  {evaluateError.daily
+                    ? "Your answers are kept, so you can evaluate them as soon as the daily limit resets."
+                    : `Your answers are kept. You can try again${coolingDown ? ` in ${cooldownSeconds}s` : ""}.`}
+                </span>
+              </div>
+            )}
+          </section>
+        </section>
+      )}
+
+      {!isGenerating && session && report && (
+        <section className="space-y-4" aria-labelledby="iv-report-title" data-testid="iv-report">
+          <div className="cl-card cl-card-hero p-6 sm:p-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="cl-eyebrow">Interview report</p>
+                <h2 id="iv-report-title" tabIndex={-1} className="mt-1 font-display text-lg font-bold text-ink focus:outline-none">
+                  Your interview report: {session.result.role}
+                </h2>
+              </div>
+              <p className="shrink-0 text-sm font-semibold text-ink-muted" data-testid="iv-report-count">
+                {evaluated} of {total} answers evaluated
+              </p>
+            </div>
+
+            {canEvaluate && !isEvaluating && (
+              <p className="mt-4 flex items-start gap-2 rounded-control border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-ink" data-testid="iv-report-outdated">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                <span>Some answers changed or were not evaluated after this report. Select Re-evaluate My Interview to update it.</span>
+              </p>
+            )}
+
+            {report.summary && <p className="mt-4 leading-relaxed text-ink" data-testid="iv-report-summary">{report.summary}</p>}
+
+            {report.priorities.length > 0 && (
+              <div className="mt-4">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+                  <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> Focus on next
+                </h3>
+                <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-ink">
+                  {report.priorities.map((item, i) => (
+                    <li key={`${i}-${item}`} className="flex gap-2">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-pill bg-lavender" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <ol className="space-y-4">
+            {session.result.questions.map((q, index) => {
+              const feedback = report.feedback[q.id];
+              const evaluatedAnswer = report.answers[q.id] ?? "";
+              const changed = answerChangedSinceReport(session, q.id);
+              return (
+                <li key={q.id}>
+                  <article className="cl-card p-5 sm:p-6" aria-labelledby={`iv-r-${q.id}`} data-report-question={q.id}>
+                    <p className="text-xs font-semibold text-ink-muted">Question {index + 1} · {q.category}</p>
+                    <h3 id={`iv-r-${q.id}`} className="mt-1 font-display text-base font-bold leading-snug text-ink">{q.question}</h3>
+
+                    {feedback ? (
+                      <>
+                        {changed && (
+                          <p className="mt-3 flex items-start gap-2 rounded-control border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-ink" data-testid={`iv-outdated-${q.id}`}>
                             <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                            <span>This feedback is for an earlier version of your answer. Select Get new feedback to review your changes.</span>
+                            <span>You edited this answer after it was evaluated. This feedback is for the earlier version.</span>
                           </p>
                         )}
-                        <div className="mt-3">
-                          <InterviewFeedback feedback={review.feedback} idPrefix={`iv-fb-${q.id}`} />
+                        <details className="mt-3 rounded-control border border-line bg-canvas px-4 py-3 text-sm">
+                          <summary className="cursor-pointer font-semibold text-primary-deep">Your answer, as evaluated</summary>
+                          <p className="mt-2 whitespace-pre-line leading-relaxed text-ink">{evaluatedAnswer}</p>
+                        </details>
+                        <div className="mt-4">
+                          <InterviewFeedback feedback={feedback} idPrefix={`iv-fb-${q.id}`} />
                         </div>
-                      </section>
+                      </>
+                    ) : answerNotEvaluated(session, q.id) ? (
+                      <p className="mt-3 flex items-start gap-2 rounded-control border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-ink" data-testid={`iv-not-evaluated-${q.id}`}>
+                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                        <span>This answer could not be evaluated this time. Your answer is kept; select Re-evaluate My Interview to try again.</span>
+                      </p>
+                    ) : changed ? (
+                      <p className="mt-3 flex items-start gap-2 rounded-control border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-ink" data-testid={`iv-new-answer-${q.id}`}>
+                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                        <span>You answered this after the report was made. Select Re-evaluate My Interview to include it.</span>
+                      </p>
+                    ) : (
+                      <p className="mt-3 text-sm text-ink-muted" data-testid={`iv-skipped-${q.id}`}>
+                        Not answered, so it was skipped. No feedback is given for questions without an answer.
+                      </p>
                     )}
                   </article>
                 </li>

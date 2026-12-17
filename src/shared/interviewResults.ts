@@ -3,7 +3,15 @@
 // browser) and the browser (validate data restored from sessionStorage).
 // Pure TypeScript, no runtime dependencies (safe in the browser bundle).
 import { INTERVIEW_LIMITS, QUESTION_CATEGORIES, type InterviewType, type QuestionCategory } from "./interviewInputs.ts";
-import type { AnswerFeedback, InterviewQuestion, InterviewQuestionSet, RubricItem, RubricRating } from "../types/interview.ts";
+import type {
+  AnswerFeedback,
+  InterviewEvaluation,
+  InterviewQuestion,
+  InterviewQuestionSet,
+  QuestionEvaluation,
+  RubricItem,
+  RubricRating,
+} from "../types/interview.ts";
 
 /** The rubric every answer is rated on, in display order. */
 export const RUBRIC_CRITERIA = [
@@ -25,6 +33,9 @@ export const RESULT_LIMITS = {
   listItems: 6,
   rubricComment: 400,
   improvedAnswer: 4000,
+  /** Overall summary of an evaluated interview. */
+  summary: 1200,
+  priorities: 4,
 } as const;
 
 type Rec = Record<string, unknown>;
@@ -67,6 +78,30 @@ export function checkAnswerFeedbackShape(data: unknown): string | null {
     if (!isRec(r) || typeof r.criterion !== "string" || typeof r.rating !== "string" || typeof r.comment !== "string") {
       return `data.rubric[${i}]`;
     }
+  }
+  return null;
+}
+
+/**
+ * The whole-interview evaluation. With expectedIds (the server, which knows
+ * what it asked for), every answered question must have an evaluation, so an
+ * incomplete reply is retried once like any other malformed output.
+ */
+export function checkInterviewEvaluationShape(data: unknown, expectedIds?: readonly string[]): string | null {
+  if (!isRec(data)) return "data";
+  if (typeof data.summary !== "string") return "data.summary";
+  if (!isStringList(data.priorities)) return "data.priorities";
+  if (!Array.isArray(data.evaluations)) return "data.evaluations";
+  for (let i = 0; i < data.evaluations.length; i++) {
+    const e = data.evaluations[i];
+    if (!isRec(e) || typeof e.questionId !== "string") return `data.evaluations[${i}].questionId`;
+    const inner = checkAnswerFeedbackShape(e);
+    if (inner) return inner.replace(/^data/, `data.evaluations[${i}]`);
+  }
+  if (expectedIds) {
+    const got = new Set(data.evaluations.map((e) => String((e as Rec).questionId).trim()));
+    const missing = expectedIds.filter((id) => !got.has(id));
+    if (missing.length) return `data.evaluations (missing ${missing.join(", ")})`;
   }
   return null;
 }
@@ -143,6 +178,28 @@ export function sanitizeAnswerFeedback(data: unknown): AnswerFeedback {
     suggestions: cleanList(d.suggestions),
     rubric: cleanRubric(d.rubric),
     improvedAnswer: clip(d.improvedAnswer, RESULT_LIMITS.improvedAnswer),
+  };
+}
+
+/**
+ * Cleans an interview evaluation: only evaluations for the questions that were
+ * actually answered (allowedIds), one per question, in question order, and
+ * only feedback that says something. Never invents feedback for a question.
+ */
+export function sanitizeInterviewEvaluation(data: unknown, allowedIds: readonly string[]): InterviewEvaluation {
+  const d = asRec(data);
+  const byId = new Map<string, QuestionEvaluation>();
+  for (const raw of Array.isArray(d.evaluations) ? d.evaluations : []) {
+    const e = asRec(raw);
+    const questionId = typeof e.questionId === "string" ? e.questionId.trim() : "";
+    if (!allowedIds.includes(questionId) || byId.has(questionId)) continue;
+    const feedback = sanitizeAnswerFeedback(e);
+    if (isUsableFeedback(feedback)) byId.set(questionId, { questionId, ...feedback });
+  }
+  return {
+    summary: clip(d.summary, RESULT_LIMITS.summary),
+    priorities: cleanList(d.priorities).slice(0, RESULT_LIMITS.priorities),
+    evaluations: allowedIds.filter((id) => byId.has(id)).map((id) => byId.get(id)!),
   };
 }
 

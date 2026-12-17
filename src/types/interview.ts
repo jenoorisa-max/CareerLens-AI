@@ -43,3 +43,19 @@ export interface AnswerFeedback {
   /** A stronger sample answer built on the user's own (placeholders, no invented facts). */
   improvedAnswer: string;
 }
+
+/** Feedback on one answer of an evaluated interview, matched to its question by id. */
+export interface QuestionEvaluation extends AnswerFeedback {
+  questionId: string;
+}
+
+/**
+ * One evaluation of the whole interview (one request): a short overall
+ * summary, the most important things to work on across all answers, and
+ * feedback on each answered question. Unanswered questions are not included.
+ */
+export interface InterviewEvaluation {
+  summary: string;
+  priorities: string[];
+  evaluations: QuestionEvaluation[];
+}

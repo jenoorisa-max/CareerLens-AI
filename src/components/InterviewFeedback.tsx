@@ -11,7 +11,7 @@ const RATING_BADGE: Record<RubricRating, string> = {
 
 interface InterviewFeedbackProps {
   feedback: AnswerFeedback;
-  /** Unique prefix for heading ids (one feedback panel per question). */
+  /** Unique prefix for heading ids (one feedback panel per question in the report). */
   idPrefix: string;
 }
 
@@ -21,10 +21,10 @@ function PointList({ id, title, icon: Icon, iconClass, items, empty }: {
   if (items.length === 0 && !empty) return null;
   return (
     <section className="rounded-control border border-line bg-surface p-4" aria-labelledby={id}>
-      <h5 id={id} className="flex items-center gap-2 text-sm font-bold text-ink">
+      <h4 id={id} className="flex items-center gap-2 text-sm font-bold text-ink">
         <Icon className={`h-4 w-4 shrink-0 ${iconClass}`} aria-hidden="true" />
         {title}
-      </h5>
+      </h4>
       {items.length > 0 ? (
         <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-ink">
           {items.map((item, i) => (
@@ -55,10 +55,10 @@ export default function InterviewFeedback({ feedback, idPrefix }: InterviewFeedb
 
       {feedback.rubric.length > 0 && (
         <section aria-labelledby={id("rubric")}>
-          <h5 id={id("rubric")} className="flex items-center gap-2 text-sm font-bold text-ink">
+          <h4 id={id("rubric")} className="flex items-center gap-2 text-sm font-bold text-ink">
             <ClipboardList className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             How your answer measures up
-          </h5>
+          </h4>
           <p className="mt-0.5 text-xs text-ink-muted">Rated on four criteria: Strong, Developing or Needs work.</p>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2">
             {feedback.rubric.map((r) => (
@@ -84,20 +84,20 @@ export default function InterviewFeedback({ feedback, idPrefix }: InterviewFeedb
 
       {feedback.communication && (
         <section className="rounded-control border border-line bg-surface p-4" aria-labelledby={id("communication")}>
-          <h5 id={id("communication")} className="flex items-center gap-2 text-sm font-bold text-ink">
+          <h4 id={id("communication")} className="flex items-center gap-2 text-sm font-bold text-ink">
             <MessageCircle className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             Communication and clarity
-          </h5>
+          </h4>
           <p className="mt-2 text-sm leading-relaxed text-ink">{feedback.communication}</p>
         </section>
       )}
 
       {feedback.improvedAnswer && (
         <section className="cl-card-tint rounded-control border p-4" aria-labelledby={id("sample")}>
-          <h5 id={id("sample")} className="flex items-center gap-2 text-sm font-bold text-ink">
+          <h4 id={id("sample")} className="flex items-center gap-2 text-sm font-bold text-ink">
             <Quote className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             A stronger sample answer
-          </h5>
+          </h4>
           <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink">{feedback.improvedAnswer}</p>
           <p className="mt-3 flex items-start gap-2 text-xs text-ink-muted">
             <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
