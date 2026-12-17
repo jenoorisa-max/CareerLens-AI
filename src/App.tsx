@@ -11,6 +11,7 @@ import CvWorkspace from "./features/cv/LazyCvWorkspace";
 import { cvPageWasOpen } from "./features/cv/cvPage";
 import DirectSkillGap from "./components/DirectSkillGap";
 import DirectRoadmap from "./components/DirectRoadmap";
+import InterviewPrep from "./components/InterviewPrep";
 import { toolStatuses } from "./lib/dashboard";
 import type {
   ActiveTab,
@@ -49,6 +50,24 @@ import {
   type ToolsState,
 } from "./lib/tools";
 import type { RoadmapInput, SkillGapInput } from "./shared/toolInputs";
+import {
+  INITIAL_INTERVIEW,
+  INTERVIEW_EVALUATE_KEY,
+  INTERVIEW_QUESTIONS_KEY,
+  draftWithRole,
+  evaluationRequest,
+  interviewStatus,
+  loadInterview,
+  newSession,
+  questionsRequest,
+  saveInterview,
+  withAnswer,
+  withReport,
+  type InterviewState,
+} from "./lib/interview";
+import type { InterviewSetup } from "./shared/interviewInputs";
+import { checkInterviewEvaluationShape, checkInterviewQuestionsShape } from "./shared/interviewResults";
+import type { InterviewEvaluation, InterviewQuestionSet } from "./types/interview";
 
 /** URL hash of the application view; anything else shows the Landing Page. */
 const APP_HASH = "#/app";
@@ -118,6 +137,12 @@ export default function App() {
   // rest of each form.
   const setPendingSkill = (tool: "skillGap" | "roadmap", value: string) =>
     setTools((t) => ({ ...t, pendingSkills: { ...t.pendingSkills, [tool]: value } }));
+
+  // Interview Preparation: form, questions, answers and the report, kept in this
+  // tab under its own key (src/lib/interview.ts), separate from every other tool.
+  const [interview, setInterview] = useState<InterviewState>(loadInterview);
+  useEffect(() => saveInterview(interview), [interview]);
+  const [interviewErrors, setInterviewErrors] = useState<{ generate: ToolError | null; evaluate: ToolError | null }>({ generate: null, evaluate: null });
   // Element to focus once the page it belongs to has rendered.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   useEffect(() => {
@@ -352,6 +377,59 @@ export default function App() {
     });
   };
 
+  // ----- Interview Preparation -----
+  // A complete interview takes two requests: Generate questions, then Evaluate
+  // My Interview (every answer in one request). Both go through the shared
+  // coordinator (global cooldown, no duplicates; a 429/503 starts the same
+  // cooldown as everywhere else). Nothing is sent by navigation or typing.
+  const runInterviewQuestions = (setup: InterviewSetup) => {
+    setErrorMessage(null);
+    setInterviewErrors({ generate: null, evaluate: null });
+    const pending = requests.runShared<InterviewQuestionSet>(INTERVIEW_QUESTIONS_KEY, () =>
+      postJSON<InterviewQuestionSet>("/api/interview", questionsRequest(setup), "Failed to generate interview questions."));
+    if (!pending) return; // cooldown: the button already shows the countdown
+    void pending.then((result) => {
+      if (result.ok && checkInterviewQuestionsShape(result.data) === null) {
+        setInterview((s) => ({ ...s, session: newSession(setup, result.data) }));
+      } else {
+        const message = result.ok ? "Unable to generate interview questions. Please try again." : result.message;
+        setInterviewErrors((e) => ({ ...e, generate: { message, daily: !result.ok && result.code === "daily_quota" } }));
+      }
+    });
+  };
+
+  // The page checks the answers first (same rules as the server).
+  const runInterviewEvaluation = () => {
+    const session = interview.session;
+    if (!session || requests.isSharedPending(INTERVIEW_EVALUATE_KEY)) return;
+    const body = evaluationRequest(session);
+    if (body.details.items.length === 0) return;
+    // The answers exactly as sent (the answer boxes are locked while evaluating).
+    const snapshot = { ...session.answers };
+    setErrorMessage(null);
+    setInterviewErrors((e) => ({ ...e, evaluate: null }));
+    const pending = requests.runShared<InterviewEvaluation>(INTERVIEW_EVALUATE_KEY, () =>
+      postJSON<InterviewEvaluation>("/api/interview", body, "Failed to evaluate your interview."));
+    if (!pending) return;
+    void pending.then((result) => {
+      if (result.ok && checkInterviewEvaluationShape(result.data) === null) {
+        // Only for the same question set (it may have been cleared meanwhile).
+        setInterview((s) => s.session && s.session.result === session.result
+          ? { ...s, session: withReport(s.session, snapshot, result.data) }
+          : s);
+        setFocusTarget("iv-report-title"); // keyboard and screen reader users land on the new report
+      } else {
+        const message = result.ok ? "Unable to evaluate your interview right now. Please try again." : result.message;
+        setInterviewErrors((e) => ({ ...e, evaluate: { message, daily: !result.ok && result.code === "daily_quota" } }));
+      }
+    });
+  };
+
+  const clearInterview = () => {
+    setInterviewErrors({ generate: null, evaluate: null });
+    setInterview(INITIAL_INTERVIEW);
+  };
+
   // Skill gap analyses the roadmap form can reuse: the direct one, and those
   // already made for the Career Finder matches.
   const reusableSkillGaps: Array<{ key: string; label: string; gap: SkillGapAnalysis; input: SkillGapInput | null }> = [
@@ -480,6 +558,8 @@ export default function App() {
       ? "Skill Gap Analyzer"
       : activeTab === "cv"
       ? "CV Workspace"
+      : activeTab === "interview"
+      ? "Interview Preparation"
       : "Learning Roadmap";
 
   // Under the page title: what the open tool is about.
@@ -488,6 +568,8 @@ export default function App() {
       ? skillGapMode === "matches" ? selectedCareer?.title : tools.skillGap?.input.targetRole
       : activeTab === "roadmap"
       ? roadmapMode === "matches" ? selectedCareer?.title : tools.roadmap?.input.goal
+      : activeTab === "interview"
+      ? interview.session?.result.role
       : undefined;
 
   if (view === "landing") {
@@ -520,6 +602,7 @@ export default function App() {
         selectedCareer={selectedCareer}
         hasSkillGap={Boolean(currentSkillGap || tools.skillGap)}
         hasRoadmap={Boolean(currentRoadmap || tools.roadmap)}
+        hasInterview={Boolean(interview.session)}
         onReset={handleReset}
       />
 
@@ -598,11 +681,14 @@ export default function App() {
               onOpenFeature={handleTabChange}
               onSkillGap={(career) => handleAnalyzeSkillGap(career, DELIBERATE)}
               onRoadmap={(career) => handleGenerateRoadmap(career, DELIBERATE)}
-              toolStatus={toolStatuses(
-                { careerResults, selectedCareer, skillGapsByCareer, roadmapsByCareer, completedStages },
-                { skillGap: tools.skillGap?.result ?? null, roadmap: tools.roadmap },
-                { skillGap: skillGapMode, roadmap: roadmapMode },
-              )}
+              toolStatus={{
+                ...toolStatuses(
+                  { careerResults, selectedCareer, skillGapsByCareer, roadmapsByCareer, completedStages },
+                  { skillGap: tools.skillGap?.result ?? null, roadmap: tools.roadmap },
+                  { skillGap: skillGapMode, roadmap: roadmapMode },
+                ),
+                interview: interviewStatus(interview),
+              }}
             />
           )}
 
@@ -726,6 +812,28 @@ export default function App() {
               }
             />
           )}
+          {activeTab === "interview" && (
+            <InterviewPrep
+              state={interview}
+              onDraftChange={(draft) => setInterview((s) => ({ ...s, draft }))}
+              isGenerating={requests.isSharedPending(INTERVIEW_QUESTIONS_KEY)}
+              generateError={interviewErrors.generate}
+              cooldownSeconds={cooldownSeconds}
+              onGenerate={runInterviewQuestions}
+              onClear={clearInterview}
+              careers={careerResults?.careers ?? []}
+              onUseCareer={(career) =>
+                setInterview((s) => ({ ...s, draft: draftWithRole(s.draft, career.title, `Career Finder match "${career.title}"`) }))
+              }
+              onAnswerChange={(id, text) =>
+                setInterview((s) => (s.session ? { ...s, session: withAnswer(s.session, id, text) } : s))
+              }
+              isEvaluating={requests.isSharedPending(INTERVIEW_EVALUATE_KEY)}
+              evaluateError={interviewErrors.evaluate}
+              onEvaluate={runInterviewEvaluation}
+            />
+          )}
+
           {(cvOpened || activeTab === "cv") && (
             <div hidden={activeTab !== "cv"}>
               <CvWorkspace runShared={requests.runShared} cooldownSeconds={cooldownSeconds} pageOpen={activeTab === "cv"} />

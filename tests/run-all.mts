@@ -19,6 +19,7 @@ const SUITES = [
   "tests/server/cv-fact-guard.test.mts",         // Stage 5A: deterministic fact guard (no invented facts, no raised responsibility)
   "tests/server/cv-improver.test.mts",           // Stage 5A: /api/cv-extract and /api/cv-improve
   "tests/server/skill-gap-modes.test.mts",       // Career Finder vs independent skill gap: schema sent to Gemini, projects, 429 codes
+  "tests/server/interview.test.mts",             // Interview Preparation: validation, /api/interview questions + feedback, AI output, quota, network, timeout
   "tests/frontend/api-and-display.test.mts",     // D1: postJSON, score clamping, padding, render
   "tests/frontend/request-coordination.test.mts",// D2 + follow-up: dedupe, sessions, roadmap wait, failures
   "tests/frontend/cooldown.test.mts",            // D3: 15s cooldown after 503/429
@@ -41,6 +42,7 @@ const SUITES = [
   "tests/frontend/cv-session.test.mts",         // CV Workspace persistence: sessionStorage only, never the file or consent, size guard, Clear CV data
   "tests/frontend/cv-improver.test.mts",         // Stage 5B: CV Improver editing, decisions (blocked never accepted), consent, wording, rendering
   "tests/frontend/cv-pdf.test.mts",              // Stage 5C: CV PDF (approved content only, placeholders block, multi-page layout, daily lock)
+  "tests/frontend/interview.test.mts",           // Interview Preparation: requests, persistence, every page state, navigation, no prerequisites
 ];
 
 const env = { ...process.env };

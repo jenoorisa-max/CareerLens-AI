@@ -3,11 +3,13 @@
 **Discover Your Career. Build Your Future.**
 
 CareerLens AI is an AI-powered career guidance web app for students, built from
-**four tools that each work on their own**: **Career Finder** recommends career
+**five tools that each work on their own**: **Career Finder** recommends career
 paths from a student's education, skills, interests and goals; the **Skill Gap
 Analyzer** compares the student's skills with any target role; the **Learning
-Roadmap** builds a step-by-step plan for any goal; and the **CV Workspace** scores
-a student's CV, helps them improve its wording honestly, and exports it as a PDF.
+Roadmap** builds a step-by-step plan for any goal; the **CV Workspace** scores
+a student's CV, helps them improve its wording honestly, and exports it as a PDF;
+and **Interview Preparation** generates practice questions for a role and evaluates
+all of the student's own answers together in one interview report.
 No tool has to be used first. The tools can also share results (see
 [Optional connections between tools](#optional-connections-between-tools)).
 
@@ -32,6 +34,7 @@ No tool has to be used first. The tools can also share results (see
 - [Reliability: retries, timeouts and cooldown](#reliability-retries-timeouts-and-cooldown)
 - [Session persistence](#session-persistence)
 - [CV Workspace](#cv-workspace)
+- [Interview Preparation](#interview-preparation)
 - [Testing](#testing)
 - [Running in production mode locally](#running-in-production-mode-locally)
 - [Deployment workflow (Vercel)](#deployment-workflow-vercel)
@@ -47,6 +50,7 @@ No tool has to be used first. The tools can also share results (see
 | **Skill Gap Analyzer** | Works on its own: the student enters a **target role**, **current skills**, **experience level** and, optionally, their education/background and a pasted **job description**. Result: readiness score, skills they already have, missing skills (Essential / Important / Helpful), a prioritised learning sequence and **2–3 practice projects** that build the top priorities. With Career Finder results, the student can instead view the analysis for one of their 3 matches (this view has no practice projects, exactly as before). |
 | **Learning Roadmap** | Works on its own: the student enters a **goal**, **current level**, optional existing skills, **learning preference**, **weekly time**, **timeline** and optional context. Result: a 4-stage plan with topics, tools, beginner resources, a hands-on project and a milestone per stage. Stages can be ticked off; the plan can be printed. With Career Finder results, the student can instead view the roadmap for one of their matches. |
 | **CV Workspace** | One page with two tabs that share a single upload. **Analyze:** overall and category scores, an estimated ATS check, weak descriptions, concrete improvements and an optional job-description match. **Improve:** better wording for descriptions, bullet points and the summary, never adding facts; the student approves every change, can compare before and after, and exports a PDF. See [CV Workspace](#cv-workspace). |
+| **Interview Preparation** | Works on its own: the student enters a **job role**, an optional **experience level**, an **interview type** (Technical, HR / Behavioral or Mixed) and an optional focus. Result: **6 role-specific questions**, each with what it assesses and a tip. The student answers any or all of them, then selects **Evaluate My Interview** once: every answer is evaluated together in one interview report with, per answer, overall feedback, a rubric with written ratings, strengths, areas to improve, missing points, communication, suggestions and a stronger sample answer. See [Interview Preparation](#interview-preparation). |
 
 Reliability features built into the app:
 
@@ -56,7 +60,7 @@ Reliability features built into the app:
 - The current assessment and roadmap progress **survive a page refresh** (per browser tab).
 - Form inputs enforce the same limits as the server.
 
-The **Dashboard** shows all four tools as cards; none is locked. A card shows a
+The **Dashboard** shows all five tools as cards; none is locked. A card shows a
 short status line only when that tool has a real result (for example
 "60% ready for UX Designer"). Each tool's own form has a **Clear form and
 results** button that removes its details (including a pasted job description)
@@ -126,6 +130,9 @@ src/App.tsx                                       api/careers.ts   ┐ Vercel fu
   `api/cv-improve.ts` are thin wrappers around `src/server/cv/`; the UI lives in
   `src/features/cv/`; the fact guard (`src/shared/cvFactGuard.ts`) and the CV content
   model (`src/shared/cvDocument.ts`) are pure TypeScript shared by both sides.
+- **Interview Preparation** uses the same pattern: `api/interview.ts` is a thin wrapper
+  around `src/server/interview/`; input validation and result sanitising live in
+  `src/shared/interviewInputs.ts` and `src/shared/interviewResults.ts`.
 
 ---
 
@@ -210,7 +217,9 @@ Never commit a real API key.
   7 requests (1 career search + up to 3 skill gaps + up to 3 roadmaps), more if
   requests are retried. Each run of the independent Skill Gap Analyzer or Learning
   Roadmap form uses **1** request. A full CV Workspace run uses **3** requests (analyze,
-  read, improve), up to about 9 if requests are retried.
+  read, improve), up to about 9 if requests are retried. In Interview Preparation,
+  a complete interview uses **2** requests: 1 to generate the questions and 1 to evaluate
+  all answers together (more only if the student edits answers and evaluates again).
 
 ---
 
@@ -229,6 +238,8 @@ All endpoints accept and return JSON.
 | `/api/cv-analyze` | `POST` | `{ consent, file(s) or DOCX text, jobDescription? }` | `200 { "data": CvAnalysis }` |
 | `/api/cv-extract` | `POST` | Same as `/api/cv-analyze` (no job description) | `200 { "data": { document, unverifiedIds, verified, removedContactDetails } }` |
 | `/api/cv-improve` | `POST` | `{ consent, document, targetRole?, jobDescription?, hints? }` (text only, no files) | `200 { "data": { items, counts } }` |
+| `/api/interview` | `POST` | Questions: `{ mode: "questions", details: { role, experienceLevel?, interviewType, focus? } }` | `200 { "data": InterviewQuestionSet }` (up to 6 questions) |
+| `/api/interview` | `POST` | Evaluation: `{ mode: "evaluate", details: { role, experienceLevel?, interviewType, items: [{ id, question, category?, answer }] } }` (1–6 answered questions, each answer 20–3,000 characters, 12,000 in total) | `200 { "data": { summary, priorities[], evaluations[] } }`, one evaluation per answered question (`questionId` + AnswerFeedback) |
 
 Errors are always `{ "error": "<safe, user-friendly message>" }`. Raw Gemini, SDK,
 network or internal error text is never returned. CV endpoints and the **direct-mode**
@@ -344,6 +355,9 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
 - **CV Workspace** text-based work is kept separately under `careerlens:cv:v1` (same tab
   scope, no time limit, validated on restore); the original file never is. It is never
   part of the Career Finder session. See [CV privacy model](#cv-privacy-model).
+- **Interview Preparation** (form, questions, answers and the report) is kept under
+  `careerlens:interview:v1` (same tab scope, validated on restore). **Clear all**
+  removes it.
 
 ---
 
@@ -463,6 +477,58 @@ losing saved work).
 
 ---
 
+## Interview Preparation
+
+Sidebar entry **Interview Preparation** (also a Dashboard and Landing Page card). It
+works on its own; if Career Finder has results, their titles are offered as optional
+one-click role suggestions.
+
+1. **Set up:** job role (required), experience level (optional), interview type
+   (Technical, HR / Behavioral or Mixed; Mixed by default) and an optional focus
+   (for example a pasted job description or topics to practise).
+2. **Generate questions** (`POST /api/interview`, `mode: "questions"`): up to 6
+   role-specific questions, each labelled Technical or Behavioral, with what the
+   interviewer is assessing and a short tip.
+3. **Answer** any or all questions (20–3,000 characters each). Typing never sends a
+   request; answers are kept in the browser tab. Empty answers are skipped.
+4. **Evaluate My Interview** (`mode: "evaluate"`): every answered question is sent in
+   **one** request (at most 12,000 characters of answers in total). The interview
+   report has a short overall summary, the top things to work on, and for each answer:
+   overall feedback, strengths, areas to improve, missing technical or conceptual
+   points, communication and clarity, suggestions and a stronger sample answer.
+   Unanswered questions are listed as skipped; no feedback is invented for them.
+
+A complete interview therefore uses **two** Gemini requests.
+
+**No arbitrary scores.** Instead of a number, each answer is rated against a fixed,
+visible rubric: *Relevance to the question*, *Depth and accuracy*, *Structure and
+clarity* and *Examples and evidence*, each rated **Strong**, **Developing** or
+**Needs work** with a one-line reason. The sample answer builds on the student's own
+answer and uses `[placeholders]` instead of inventing achievements or facts.
+
+Behaviour:
+
+- Opening the page, typing and refreshing never send a request; only **Generate
+  questions** and **Evaluate My Interview** do. Duplicate clicks send one request, and
+  the answer boxes cannot be edited while an evaluation is running.
+- An up-to-date report is never requested again: **Re-evaluate My Interview** becomes
+  available only after an answer is edited or added (its feedback is then marked as
+  outdated but stays visible), or if the reply left an answer unevaluated.
+- If the reply has no usable feedback for an answer, the report says so for that
+  answer and keeps the rest. An evaluation missing an answered question is retried
+  once on the server; nothing is guessed.
+- If the form details change after questions were generated, the questions are marked
+  as made for the previous details. Questions are reused until **Generate new
+  questions** is selected.
+- A failed request keeps the student's details, questions and answers. Errors use the
+  same messages and shared 15-second cooldown as the other tools.
+- The server validates every request (question ids, answer lengths, total size) and
+  re-checks the AI output (question count, categories, one evaluation per answered
+  question, rubric criteria and ratings, list lengths); malformed output is retried once
+  and otherwise returns a friendly error.
+
+---
+
 ## Testing
 
 No test calls the real Gemini API or uses quota; Gemini is always mocked. No extra
@@ -472,7 +538,7 @@ packages are needed. Details: [`tests/README.md`](tests/README.md).
 |---|---|---|
 | `npm test` | All automated suites (about 3 minutes, includes real-time 75 s budget checks) | Dependencies installed; ports 3131–3132 free |
 | `npm run test:fast` | Same, skipping the real-time timeout/budget checks | Same |
-| `npm run test:browser` | Real-browser checks in headless Edge/Chrome (cooldown, session persistence, form limits, all pages, independent Skill Gap and Roadmap tools, CV Analyzer, CV Improver, CV PDF) | Edge or Chrome installed (or `BROWSER_PATH` set); ports 3123 and 9333 free |
+| `npm run test:browser` | Real-browser checks in headless Edge/Chrome (cooldown, session persistence, form limits, all pages, independent Skill Gap and Roadmap tools, CV Analyzer, CV Improver, CV PDF, Interview Preparation) | Edge or Chrome installed (or `BROWSER_PATH` set); ports 3123 and 9333 free |
 
 Also run `npm run lint` and `npm run build` before committing.
 

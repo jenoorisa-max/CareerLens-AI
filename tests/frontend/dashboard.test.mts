@@ -64,17 +64,17 @@ const html = (state: object, extra: object = {}) => renderToStaticMarkup(React.c
 const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
 const empty = strip(html(base));
-check("empty state: welcome, Career Finder only suggested, all 4 tools offered",
+check("empty state: welcome, Career Finder only suggested, all 5 tools offered",
   empty.includes("Welcome to CareerLens AI") && empty.includes("Not sure where to start? Try Career Finder") &&
-  ["Career Finder", "Skill Gap Analyzer", "Learning Roadmap", "CV Workspace"].every((s) => empty.includes(s)), empty);
+  ["Career Finder", "Skill Gap Analyzer", "Learning Roadmap", "CV Workspace", "Interview Preparation"].every((s) => empty.includes(s)), empty);
 check("empty state: no journey stepper and no prerequisite or locked wording",
   !html(base).includes('aria-label="Career journey"') && !/complete career finder first|start with career finder|locked|requires career finder/i.test(empty), null);
 {
   const raw = html(base);
   const cards = [...raw.matchAll(/data-tool="([a-z-]+)"/g)].map((m) => m[1]);
-  check("4 tool cards (finder, skill-gap, roadmap, cv) in a responsive grid, none disabled",
-    cards.join() === "finder,skill-gap,roadmap,cv" && raw.includes("sm:grid-cols-2 xl:grid-cols-4") && !/data-tool="[^"]*"[^>]*disabled|disabled=""[^>]*data-tool/.test(raw), cards);
-  check("each tool card has its own action label", ["Find careers", "Analyze skills", "Plan learning", "Open CV tools"].every((a) => empty.includes(a)), null);
+  check("5 tool cards (finder, skill-gap, roadmap, cv, interview) in a responsive grid, none disabled",
+    cards.join() === "finder,skill-gap,roadmap,cv,interview" && raw.includes("sm:grid-cols-2 xl:grid-cols-3") && !/data-tool="[^"]*"[^>]*disabled|disabled=""[^>]*data-tool/.test(raw), cards);
+  check("each tool card has its own action label", ["Find careers", "Analyze skills", "Plan learning", "Open CV tools", "Practice interviews"].every((a) => empty.includes(a)), null);
   const status = strip(html(base, { toolStatus: { "skill-gap": "62% ready for Data Analyst", roadmap: "1/4 stages done · Data Analyst" } }));
   check("tool cards show the status lines they are given (from real results only)", status.includes("62% ready for Data Analyst") && status.includes("1/4 stages done · Data Analyst") && !status.includes("career matches ready"), null);
 }

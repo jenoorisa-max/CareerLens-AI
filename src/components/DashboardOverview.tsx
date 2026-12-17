@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   Map,
+  MessagesSquare,
   Sparkles,
   Target,
 } from "lucide-react";
@@ -55,12 +56,13 @@ const STEP_INFO = {
   roadmap: { label: "Follow your roadmap", icon: Map },
 } as const;
 
-/** The four tools. Each one works on its own; none needs another tool first. */
+/** The five tools. Each one works on its own; none needs another tool first. */
 const FEATURES: Array<{ tab: ToolCardKey & ActiveTab; title: string; text: string; action: string; icon: typeof Compass }> = [
   { tab: "finder", title: "Career Finder", text: "Get three career paths matched to your education, skills, interests and goals.", action: "Find careers", icon: Compass },
   { tab: "skill-gap", title: "Skill Gap Analyzer", text: "Compare your skills with any target role and see what to learn first.", action: "Analyze skills", icon: BarChart3 },
   { tab: "roadmap", title: "Learning Roadmap", text: "Get a staged plan with resources, projects and milestones for any goal.", action: "Plan learning", icon: Map },
   { tab: "cv", title: "CV Workspace", text: "Analyze your CV, improve its wording honestly and export a PDF.", action: "Open CV tools", icon: FileText },
+  { tab: "interview", title: "Interview Preparation", text: "Practice role-specific interview questions and get constructive feedback on your answers.", action: "Practice interviews", icon: MessagesSquare },
 ];
 
 function ProgressBar({ value, label }: { value: number; label: string }) {
@@ -134,7 +136,7 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
         <p className="mt-2 max-w-reading text-ink-muted">
           {careerResults
             ? "Here is where you are in your career journey and what to do next."
-            : "Four tools to explore careers, analyze skill gaps, plan your learning and strengthen your CV. Each one works on its own, so start with whichever you need."}
+            : "Five tools to explore careers, analyze skill gaps, plan your learning, strengthen your CV and practice for interviews. Each one works on its own, so start with whichever you need."}
         </p>
 
         {/* Journey stepper (real status; only once Career Finder has results) */}
@@ -327,11 +329,11 @@ export default function DashboardOverview(props: DashboardOverviewProps) {
         </section>
       )}
 
-      {/* Tools: all four, each usable on its own */}
+      {/* Tools: all five, each usable on its own */}
       <section aria-labelledby="quick-access-title">
         <h2 id="quick-access-title" className="font-display text-base font-bold text-ink">Your tools</h2>
         <p className="mt-0.5 text-sm text-ink-muted">Each tool works on its own. Start with any of them, or use them together.</p>
-        <ul className="cl-stagger mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="cl-stagger mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {FEATURES.map(({ tab, title, text, action, icon: Icon }) => (
             <li key={tab}>
               <button

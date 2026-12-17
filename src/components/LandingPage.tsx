@@ -9,6 +9,7 @@ import {
   ListChecks,
   Map,
   Menu,
+  MessagesSquare,
   ShieldCheck,
   Sparkles,
   Target,
@@ -74,6 +75,15 @@ const FEATURES: Array<{
     points: ["Clear feedback on each section", "Suggested rewrites you approve", "Your CV is never stored"],
     cta: "Open CV Workspace",
   },
+  {
+    tab: "interview",
+    icon: MessagesSquare,
+    title: "Interview Preparation",
+    description:
+      "Choose a job role and interview type to practice realistic questions. Write your own answers and get constructive feedback, with a stronger sample answer to learn from.",
+    points: ["Technical, behavioral or mixed questions", "Feedback on strengths and missing points", "An improved sample answer"],
+    cta: "Practice interviews",
+  },
 ];
 
 const STEPS = [
@@ -92,6 +102,10 @@ const STEPS = [
   {
     title: "Build and improve your CV",
     text: "Create a professional CV, analyze its strengths and weaknesses, and improve it for your target career using the CV Workspace.",
+  },
+  {
+    title: "Practice for your interviews",
+    text: "Answer realistic, role-specific interview questions, then get one clear report with feedback and a stronger sample answer for each.",
   },
 ];
 
@@ -141,7 +155,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
 /** Illustrative preview built from the app's real UI patterns (no real user data). */
 function ProductPreview() {
   return (
-    <div className="relative mx-auto w-full max-w-5xl" aria-hidden="true">
+    <div className="relative mx-auto w-full max-w-6xl" aria-hidden="true">
       <div className="absolute -inset-x-6 -inset-y-4 -z-10 rounded-[2rem] bg-lavender-soft/70 blur-2xl" />
       <div className="cl-card overflow-hidden shadow-raised">
         <div className="flex items-center justify-between border-b border-line bg-canvas px-5 py-3">
@@ -153,7 +167,7 @@ function ProductPreview() {
           <span className="text-[11px] font-medium text-ink-muted">Example preview · Computer Science student</span>
         </div>
 
-        <div className="grid gap-4 p-4 text-left sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
+        <div className="grid gap-4 p-4 text-left sm:grid-cols-2 sm:p-6 lg:grid-cols-5">
           {/* Career Finder */}
           <div className="rounded-control border border-line bg-surface p-4">
             <span className="cl-badge">
@@ -226,6 +240,22 @@ function ProductPreview() {
               </li>
               <li className="flex items-center gap-2 text-ink">
                 <Target className="h-4 w-4 shrink-0 text-primary" /> Add measurable results
+              </li>
+            </ul>
+          </div>
+
+          {/* Interview Preparation (spans both columns when it would sit alone in a row) */}
+          <div className="rounded-control border border-line bg-surface p-4 sm:col-span-2 lg:col-span-1">
+            <span className="cl-badge">
+              <MessagesSquare className="h-3 w-3" /> Interview
+            </span>
+            <p className="mt-3 text-sm font-semibold leading-snug text-ink">Tell me about a dashboard you built.</p>
+            <ul className="mt-3 space-y-2.5 text-sm">
+              <li className="flex items-center gap-2 text-ink">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Clear structure
+              </li>
+              <li className="flex items-center gap-2 text-ink">
+                <Target className="h-4 w-4 shrink-0 text-primary" /> Show the impact
               </li>
             </ul>
           </div>
@@ -402,11 +432,11 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               <p className="cl-eyebrow">Features</p>
               <h2 className="mt-2 text-heading font-bold text-ink">Everything you need to plan your next step</h2>
               <p className="mt-3 text-ink-muted">
-                Four tools for exploring careers, closing skill gaps, planning your learning and strengthening your CV. Each one works on its own, and they share results when you use them together.
+                Five tools for exploring careers, closing skill gaps, planning your learning, strengthening your CV and practicing for interviews. Each one works on its own, and they share results when you use them together.
               </p>
             </div>
 
-            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               {FEATURES.map(({ tab, icon: Icon, title, description, points, cta }) => (
                 <li key={tab} className="cl-card cl-card-interactive cl-accent-top flex flex-col p-6">
                   <span className="cl-icon-tile flex h-11 w-11 items-center justify-center rounded-control">
@@ -446,12 +476,12 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               <p className="mt-3 text-ink-muted">A suggested path. Every tool also works on its own, so start wherever you are.</p>
             </div>
             <div className="relative mt-12">
-              {/* Connector between the four steps (decorative, shown only when they sit in one row). */}
+              {/* Connector between the five steps (decorative, shown only when they sit in one row). */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[12%] top-11 hidden border-t border-dashed border-lavender xl:block"
+                className="pointer-events-none absolute inset-x-[10%] top-11 hidden border-t border-dashed border-lavender xl:block"
               />
-              <ol className="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+              <ol className="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-5">
                 {STEPS.map((step, i) => (
                   <li key={step.title} className="cl-card relative p-6">
                     <span className="cl-icon-tile-solid flex h-10 w-10 items-center justify-center rounded-pill font-mono text-sm font-semibold">

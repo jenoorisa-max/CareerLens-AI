@@ -42,14 +42,14 @@ try {
 
   console.log("--- sidebar and empty Dashboard");
   check("sidebar shows Dashboard, Career Finder, Skill Gap Analyzer, Learning Roadmap, CV Workspace",
-    await js(`['Dashboard','Career Finder','Skill Gap Analyzer','Learning Roadmap','CV Workspace'].every(t => [...document.querySelectorAll('aside nav button')].some(b => b.textContent.includes(t)))`));
+    await js(`['Dashboard','Career Finder','Skill Gap Analyzer','Learning Roadmap','CV Workspace','Interview Preparation'].every(t => [...document.querySelectorAll('aside nav button')].some(b => b.textContent.includes(t)))`));
   check("current page marked with aria-current=page (Career Finder for a new user)",
     (await js(`document.querySelector('aside nav button[aria-current="page"]')?.textContent`))?.includes("Career Finder"));
   await nav("Dashboard"); await sleep(300);
   check("Dashboard opens; topbar title 'Dashboard'", (await title()) === "Dashboard" && (await text("Welcome to CareerLens AI")), await title());
   check("empty state: Career Finder only suggested, no numbers or progress", (await text("Not sure where to start? Try Career Finder")) && !(await js(`!!document.querySelector('main [role="progressbar"]')`)));
-  check("all 4 tools shown as enabled cards (none locked)",
-    (await js(`[...document.querySelectorAll('main [data-tool]')].map(b => b.dataset.tool + (b.disabled ? ':disabled' : '')).join()`)) === "finder,skill-gap,roadmap,cv",
+  check("all 5 tools shown as enabled cards (none locked)",
+    (await js(`[...document.querySelectorAll('main [data-tool]')].map(b => b.dataset.tool + (b.disabled ? ':disabled' : '')).join()`)) === "finder,skill-gap,roadmap,cv,interview",
     await js(`[...document.querySelectorAll('main [data-tool]')].map(b => b.dataset.tool).join()`));
   for (const [tool, expected, ready] of [
     ["skill-gap", "Skill Gap Analyzer", "!!document.querySelector('#sg-target-role')"],
@@ -131,9 +131,9 @@ try {
   await viewport(390, 844, true); await sleep(300);
   check("mobile 390px: no horizontal overflow", await noOverflow());
   await click(`document.querySelector('[aria-controls="app-mobile-drawer"]')`); await sleep(250);
-  check("menu opens a drawer dialog with the 5 navigation items (incl. CV Workspace), focus moved into it",
+  check("menu opens a drawer dialog with the 6 navigation items (incl. CV Workspace and Interview Preparation), focus moved into it",
     (await js(`document.querySelector('#app-mobile-drawer')?.getAttribute('role')`)) === "dialog" &&
-    (await js(`document.querySelectorAll('#app-mobile-drawer nav button').length`)) === 5 &&
+    (await js(`document.querySelectorAll('#app-mobile-drawer nav button').length`)) === 6 &&
     (await js(`document.querySelector('#app-mobile-drawer').contains(document.activeElement)`)));
   await key("Escape", "Escape", 27);
   check("Escape closes the drawer and returns focus to the menu button",
