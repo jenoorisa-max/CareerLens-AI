@@ -8,8 +8,8 @@ paths from a student's education, skills, interests and goals; the **Skill Gap
 Analyzer** compares the student's skills with any target role; the **Learning
 Roadmap** builds a step-by-step plan for any goal; the **CV Workspace** scores
 a student's CV, helps them improve its wording honestly, and exports it as a PDF;
-and **Interview Preparation** generates practice questions for a role and gives
-feedback on the student's own answers.
+and **Interview Preparation** generates practice questions for a role and evaluates
+all of the student's own answers together in one interview report.
 No tool has to be used first. The tools can also share results (see
 [Optional connections between tools](#optional-connections-between-tools)).
 
@@ -50,7 +50,7 @@ No tool has to be used first. The tools can also share results (see
 | **Skill Gap Analyzer** | Works on its own: the student enters a **target role**, **current skills**, **experience level** and, optionally, their education/background and a pasted **job description**. Result: readiness score, skills they already have, missing skills (Essential / Important / Helpful), a prioritised learning sequence and **2–3 practice projects** that build the top priorities. With Career Finder results, the student can instead view the analysis for one of their 3 matches (this view has no practice projects, exactly as before). |
 | **Learning Roadmap** | Works on its own: the student enters a **goal**, **current level**, optional existing skills, **learning preference**, **weekly time**, **timeline** and optional context. Result: a 4-stage plan with topics, tools, beginner resources, a hands-on project and a milestone per stage. Stages can be ticked off; the plan can be printed. With Career Finder results, the student can instead view the roadmap for one of their matches. |
 | **CV Workspace** | One page with two tabs that share a single upload. **Analyze:** overall and category scores, an estimated ATS check, weak descriptions, concrete improvements and an optional job-description match. **Improve:** better wording for descriptions, bullet points and the summary, never adding facts; the student approves every change, can compare before and after, and exports a PDF. See [CV Workspace](#cv-workspace). |
-| **Interview Preparation** | Works on its own: the student enters a **job role**, an optional **experience level**, an **interview type** (Technical, HR / Behavioral or Mixed) and an optional focus. Result: **6 role-specific questions**, each with what it assesses and a tip. The student writes an answer and asks for feedback on it: overall feedback, a rubric with written ratings, strengths, areas to improve, missing points, communication, suggestions and a stronger sample answer. See [Interview Preparation](#interview-preparation). |
+| **Interview Preparation** | Works on its own: the student enters a **job role**, an optional **experience level**, an **interview type** (Technical, HR / Behavioral or Mixed) and an optional focus. Result: **6 role-specific questions**, each with what it assesses and a tip. The student answers any or all of them, then selects **Evaluate My Interview** once: every answer is evaluated together in one interview report with, per answer, overall feedback, a rubric with written ratings, strengths, areas to improve, missing points, communication, suggestions and a stronger sample answer. See [Interview Preparation](#interview-preparation). |
 
 Reliability features built into the app:
 
@@ -218,7 +218,8 @@ Never commit a real API key.
   requests are retried. Each run of the independent Skill Gap Analyzer or Learning
   Roadmap form uses **1** request. A full CV Workspace run uses **3** requests (analyze,
   read, improve), up to about 9 if requests are retried. In Interview Preparation,
-  generating questions uses **1** request and each answer review uses **1** request.
+  a complete interview uses **2** requests: 1 to generate the questions and 1 to evaluate
+  all answers together (more only if the student edits answers and evaluates again).
 
 ---
 
@@ -238,7 +239,7 @@ All endpoints accept and return JSON.
 | `/api/cv-extract` | `POST` | Same as `/api/cv-analyze` (no job description) | `200 { "data": { document, unverifiedIds, verified, removedContactDetails } }` |
 | `/api/cv-improve` | `POST` | `{ consent, document, targetRole?, jobDescription?, hints? }` (text only, no files) | `200 { "data": { items, counts } }` |
 | `/api/interview` | `POST` | Questions: `{ mode: "questions", details: { role, experienceLevel?, interviewType, focus? } }` | `200 { "data": InterviewQuestionSet }` (up to 6 questions) |
-| `/api/interview` | `POST` | Feedback: `{ mode: "feedback", details: { role, experienceLevel?, interviewType, question, category?, answer } }` | `200 { "data": AnswerFeedback }` |
+| `/api/interview` | `POST` | Evaluation: `{ mode: "evaluate", details: { role, experienceLevel?, interviewType, items: [{ id, question, category?, answer }] } }` (1–6 answered questions, each answer 20–3,000 characters, 12,000 in total) | `200 { "data": { summary, priorities[], evaluations[] } }`, one evaluation per answered question (`questionId` + AnswerFeedback) |
 
 Errors are always `{ "error": "<safe, user-friendly message>" }`. Raw Gemini, SDK,
 network or internal error text is never returned. CV endpoints and the **direct-mode**
@@ -354,7 +355,7 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
 - **CV Workspace** text-based work is kept separately under `careerlens:cv:v1` (same tab
   scope, no time limit, validated on restore); the original file never is. It is never
   part of the Career Finder session. See [CV privacy model](#cv-privacy-model).
-- **Interview Preparation** (form, questions, answers and feedback) is kept under
+- **Interview Preparation** (form, questions, answers and the report) is kept under
   `careerlens:interview:v1` (same tab scope, validated on restore). **Clear all**
   removes it.
 
@@ -488,10 +489,16 @@ one-click role suggestions.
 2. **Generate questions** (`POST /api/interview`, `mode: "questions"`): up to 6
    role-specific questions, each labelled Technical or Behavioral, with what the
    interviewer is assessing and a short tip.
-3. **Answer and get feedback** (`mode: "feedback"`): the student writes an answer
-   (20–3,000 characters) and asks for feedback on that one answer. The feedback has:
+3. **Answer** any or all questions (20–3,000 characters each). Typing never sends a
+   request; answers are kept in the browser tab. Empty answers are skipped.
+4. **Evaluate My Interview** (`mode: "evaluate"`): every answered question is sent in
+   **one** request (at most 12,000 characters of answers in total). The interview
+   report has a short overall summary, the top things to work on, and for each answer:
    overall feedback, strengths, areas to improve, missing technical or conceptual
    points, communication and clarity, suggestions and a stronger sample answer.
+   Unanswered questions are listed as skipped; no feedback is invented for them.
+
+A complete interview therefore uses **two** Gemini requests.
 
 **No arbitrary scores.** Instead of a number, each answer is rated against a fixed,
 visible rubric: *Relevance to the question*, *Depth and accuracy*, *Structure and
@@ -501,16 +508,24 @@ answer and uses `[placeholders]` instead of inventing achievements or facts.
 
 Behaviour:
 
-- Opening the page never sends a request; only **Generate questions** and **Get
-  feedback** do. Answers are reviewed one at a time; duplicate clicks send one request.
-- After an answer is edited, its feedback is marked as outdated (it stays visible)
-  and **Get new feedback** becomes available. If the form details change after
-  questions were generated, the questions are marked as made for the previous details.
+- Opening the page, typing and refreshing never send a request; only **Generate
+  questions** and **Evaluate My Interview** do. Duplicate clicks send one request, and
+  the answer boxes cannot be edited while an evaluation is running.
+- An up-to-date report is never requested again: **Re-evaluate My Interview** becomes
+  available only after an answer is edited or added (its feedback is then marked as
+  outdated but stays visible), or if the reply left an answer unevaluated.
+- If the reply has no usable feedback for an answer, the report says so for that
+  answer and keeps the rest. An evaluation missing an answered question is retried
+  once on the server; nothing is guessed.
+- If the form details change after questions were generated, the questions are marked
+  as made for the previous details. Questions are reused until **Generate new
+  questions** is selected.
 - A failed request keeps the student's details, questions and answers. Errors use the
   same messages and shared 15-second cooldown as the other tools.
-- The server validates every request and re-checks the AI output (question count,
-  categories, rubric criteria and ratings, list lengths); malformed output is retried
-  once and otherwise returns a friendly error.
+- The server validates every request (question ids, answer lengths, total size) and
+  re-checks the AI output (question count, categories, one evaluation per answered
+  question, rubric criteria and ratings, list lengths); malformed output is retried once
+  and otherwise returns a friendly error.
 
 ---
 
