@@ -38,7 +38,7 @@ for (const s of ["Discover career opportunities", "Identify your skill gaps", "F
   check(`how-it-works step '${s}'`, text.includes(s), null);
 }
 check("how-it-works: the Learning Roadmap step no longer mentions the CV (it has its own step)", !text.includes("Strengthen your CV") && text.includes("mark each stage complete as you progress."), null);
-check("features grid: 4 cards, responsive (2 columns, then 4)", (html.match(/aria-label="Open (?!menu)[^"]+"/g) ?? []).length === 4 && html.includes("md:grid-cols-2 xl:grid-cols-4"), html.match(/aria-label="Open [^"]+"/g));
+check("features grid: 5 cards, responsive (2 columns, then 3)", (html.match(/aria-label="Open (?!menu)[^"]+"/g) ?? []).length === 5 && html.includes("md:grid-cols-2 xl:grid-cols-3"), html.match(/aria-label="Open [^"]+"/g));
 check("copy says the tools work on their own (no 'three connected tools')", /Each one works on its own/.test(text) && !/Three connected tools/i.test(text), null);
 check("'Why CareerLens AI' section present", text.includes("Why CareerLens AI"), null);
 check("final call to action present", /Start your career discovery journey/.test(text), null);

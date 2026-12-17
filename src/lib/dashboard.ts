@@ -87,7 +87,7 @@ export interface DirectResults {
   roadmap: { result: LearningRoadmapData; completed: Record<number, true> } | null;
 }
 
-export type ToolCardKey = "finder" | "skill-gap" | "roadmap" | "cv";
+export type ToolCardKey = "finder" | "skill-gap" | "roadmap" | "cv" | "interview";
 
 /** Which view each tool page currently opens on ("direct" = its own form). */
 export interface ToolViews {

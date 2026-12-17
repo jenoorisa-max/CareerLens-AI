@@ -9,6 +9,7 @@ import {
   ListChecks,
   Map,
   Menu,
+  MessagesSquare,
   ShieldCheck,
   Sparkles,
   Target,
@@ -73,6 +74,15 @@ const FEATURES: Array<{
       "Upload or paste your CV to get honest, structured feedback, then improve its wording line by line and export a clean PDF.",
     points: ["Clear feedback on each section", "Suggested rewrites you approve", "Your CV is never stored"],
     cta: "Open CV Workspace",
+  },
+  {
+    tab: "interview",
+    icon: MessagesSquare,
+    title: "Interview Preparation",
+    description:
+      "Choose a job role and interview type to practice realistic questions. Write your own answers and get constructive feedback, with a stronger sample answer to learn from.",
+    points: ["Technical, behavioral or mixed questions", "Feedback on strengths and missing points", "An improved sample answer"],
+    cta: "Practice interviews",
   },
 ];
 
@@ -402,11 +412,11 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               <p className="cl-eyebrow">Features</p>
               <h2 className="mt-2 text-heading font-bold text-ink">Everything you need to plan your next step</h2>
               <p className="mt-3 text-ink-muted">
-                Four tools for exploring careers, closing skill gaps, planning your learning and strengthening your CV. Each one works on its own, and they share results when you use them together.
+                Five tools for exploring careers, closing skill gaps, planning your learning, strengthening your CV and practicing for interviews. Each one works on its own, and they share results when you use them together.
               </p>
             </div>
 
-            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               {FEATURES.map(({ tab, icon: Icon, title, description, points, cta }) => (
                 <li key={tab} className="cl-card cl-card-interactive cl-accent-top flex flex-col p-6">
                   <span className="cl-icon-tile flex h-11 w-11 items-center justify-center rounded-control">

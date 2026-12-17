@@ -1,4 +1,4 @@
-export type ActiveTab = "dashboard" | "finder" | "skill-gap" | "roadmap" | "cv";
+export type ActiveTab = "dashboard" | "finder" | "skill-gap" | "roadmap" | "cv" | "interview";
 
 export interface StudentProfile {
   name: string;

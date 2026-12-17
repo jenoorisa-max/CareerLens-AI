@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Map,
   Menu,
+  MessagesSquare,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -28,6 +29,8 @@ interface SidebarNavProps {
   selectedCareer: CareerRecommendation | null;
   hasSkillGap: boolean;
   hasRoadmap: boolean;
+  /** Interview practice questions exist (optional: false when not given). */
+  hasInterview?: boolean;
   onReset: () => void;
 }
 
@@ -85,6 +88,7 @@ export default function SidebarNav({
   selectedCareer,
   hasSkillGap,
   hasRoadmap,
+  hasInterview = false,
   onReset,
 }: SidebarNavProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -118,6 +122,14 @@ export default function SidebarNav({
       completed: hasRoadmap,
     },
     { id: "cv", label: "CV Workspace", subtitle: "Analyze & improve your CV", icon: FileText },
+    {
+      id: "interview",
+      label: "Interview Preparation",
+      subtitle: "Practice questions & feedback",
+      icon: MessagesSquare,
+      status: hasInterview ? "Ready" : undefined,
+      completed: hasInterview,
+    },
   ];
 
   // Mobile drawer (modal): focus moves into it on open and stays inside it

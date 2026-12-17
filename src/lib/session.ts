@@ -21,7 +21,7 @@ const VERSION = 1;
 // "cv" restores only the open page here: this session never holds CV data. The
 // CV Workspace keeps its own text-based work (never the original file) under a
 // separate sessionStorage key, careerlens:cv:v1 (src/features/cv/cvSession.ts).
-const TABS: ActiveTab[] = ["dashboard", "finder", "skill-gap", "roadmap", "cv"];
+const TABS: ActiveTab[] = ["dashboard", "finder", "skill-gap", "roadmap", "cv", "interview"];
 
 export interface PersistedSession {
   profile: StudentProfile;
