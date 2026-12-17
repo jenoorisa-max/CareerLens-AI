@@ -192,8 +192,8 @@ try {
     const cols = await js(`[...document.querySelectorAll('main [data-tool]')].map(c => c.getBoundingClientRect().top).sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > 4).length`);
     const dashOk = await fits(['main [data-tool="cv"]']);
     check(`${w}px: Skill Gap form, Roadmap form/results and Dashboard fit without horizontal overflow`, sgOk && rmOk && dashOk, { sgOk, rmOk, dashOk });
-    check(`${w}px: form fields ${w >= 768 ? "side by side" : "stacked"}; tool cards in ${w < 640 ? 4 : w < 1280 ? 2 : 1} row(s)`,
-      sideBySide === (w >= 768) && cols === (w < 640 ? 4 : w < 1280 ? 2 : 1), { sideBySide, rows: cols });
+    check(`${w}px: form fields ${w >= 768 ? "side by side" : "stacked"}; tool cards in ${w < 640 ? 5 : w < 1280 ? 3 : 2} row(s)`,
+      sideBySide === (w >= 768) && cols === (w < 640 ? 5 : w < 1280 ? 3 : 2), { sideBySide, rows: cols });
   }
   await viewport(1280, 900); await sleep(300);
 

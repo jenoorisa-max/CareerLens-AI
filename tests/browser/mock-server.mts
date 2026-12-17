@@ -89,6 +89,36 @@ globalThis.fetch = (async (url: any, init?: any) => {
     console.log(`[mock] cv-analyze -> 200${body.includes("MOCK_UNREADABLE") ? " (unreadable)" : ""}`);
     return json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(cv) }] }, finishReason: "STOP" }] });
   }
+  // Interview Preparation: questions echo the typed role; feedback is fixed.
+  // Markers in the typed role (questions) or answer (feedback) pick a failure:
+  // MOCK_503 -> busy model (503); MOCK_DAILY -> free daily quota used up (429).
+  if (body.includes("realistic interview questions for a candidate") || body.includes("Evaluate a candidate's answer to an interview question")) {
+    const prompt = promptText();
+    const isQuestions = body.includes("realistic interview questions for a candidate");
+    const marker = isQuestions ? prompt.match(/interviewing for this role: "([^"]*)"/)?.[1] ?? "" : prompt.match(/<<<ANSWER\n([\s\S]*?)\nANSWER>>>/)?.[1] ?? "";
+    const what = isQuestions ? "interview-questions" : "interview-feedback";
+    if (marker.includes("MOCK_503")) {
+      console.log(`[mock] ${what} -> 503`);
+      return json({ error: { code: 503, message: "The model is overloaded", status: "UNAVAILABLE" } }, 503);
+    }
+    if (marker.includes("MOCK_DAILY")) {
+      console.log(`[mock] ${what} -> 429 (daily)`);
+      return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota.", details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        violations: [{ quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests", quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } }, 429);
+    }
+    console.log(`[mock] ${what} -> 200`);
+    if (isQuestions) {
+      const technical = !prompt.includes("Interview type: HR / Behavioral");
+      return reply({ overview: `Mock overview for ${marker}.`, questions: [1, 2, 3, 4, 5, 6].map((n) => ({
+        question: `Mock question ${n} for ${marker}?`, category: technical && n % 2 ? "Technical" : "Behavioral",
+        whatTheyAssess: `Mock assessment ${n}.`, answerTip: `Mock tip ${n}.` })) });
+    }
+    return reply({ overallFeedback: "Mock overall feedback: a relevant answer that needs a clear result.", strengths: ["Mock strength"], improvements: ["Mock improvement"],
+      missingPoints: ["Mock missing point"], communication: "Mock communication feedback.", suggestions: ["Mock suggestion"],
+      rubric: [{ criterion: "Relevance to the question", rating: "Strong", comment: "Mock reason." }, { criterion: "Depth and accuracy", rating: "Developing", comment: "Mock reason." },
+        { criterion: "Structure and clarity", rating: "Developing", comment: "Mock reason." }, { criterion: "Examples and evidence", rating: "Needs work", comment: "Mock reason." }],
+      improvedAnswer: "Mock improved answer with [your project]." });
+  }
   const isCareers = !body.includes("Skill Gap Analysis") && !body.includes("Learning Roadmap");
   if (isCareers && process.env.MOCK_CAREERS_STATUS) {
     const status = Number(process.env.MOCK_CAREERS_STATUS);
