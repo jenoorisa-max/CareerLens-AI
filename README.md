@@ -8,8 +8,10 @@ paths from a student's education, skills, interests and goals; the **Skill Gap
 Analyzer** compares the student's skills with any target role; the **Learning
 Roadmap** builds a step-by-step plan for any goal; the **CV Workspace** scores
 a student's CV, helps them improve its wording honestly, and exports it as a PDF;
-and **Interview Preparation** generates practice questions for a role and evaluates
-all of the student's own answers together in one interview report.
+and **Interview Preparation** offers two modes: **Test Yourself** generates practice
+questions for a role and evaluates all of the student's own answers together in one
+interview report, and **Get Suggestions** prepares an interview guide with suggested
+answers, pro tips and practical interview tips.
 No tool has to be used first. The tools can also share results (see
 [Optional connections between tools](#optional-connections-between-tools)).
 
@@ -50,7 +52,7 @@ No tool has to be used first. The tools can also share results (see
 | **Skill Gap Analyzer** | Works on its own: the student enters a **target role**, **current skills**, **experience level** and, optionally, their education/background and a pasted **job description**. Result: readiness score, skills they already have, missing skills (Essential / Important / Helpful), a prioritised learning sequence and **2–3 practice projects** that build the top priorities. With Career Finder results, the student can instead view the analysis for one of their 3 matches (this view has no practice projects, exactly as before). |
 | **Learning Roadmap** | Works on its own: the student enters a **goal**, **current level**, optional existing skills, **learning preference**, **weekly time**, **timeline** and optional context. Result: a 4-stage plan with topics, tools, beginner resources, a hands-on project and a milestone per stage. Stages can be ticked off; the plan can be printed. With Career Finder results, the student can instead view the roadmap for one of their matches. |
 | **CV Workspace** | One page with two tabs that share a single upload. **Analyze:** overall and category scores, an estimated ATS check, weak descriptions, concrete improvements and an optional job-description match. **Improve:** better wording for descriptions, bullet points and the summary, never adding facts; the student approves every change, can compare before and after, and exports a PDF. See [CV Workspace](#cv-workspace). |
-| **Interview Preparation** | Works on its own: the student enters a **job role**, an optional **experience level**, an **interview type** (Technical, HR / Behavioral or Mixed) and an optional focus. Result: **6 role-specific questions**, each with what it assesses and a tip. The student answers any or all of them, then selects **Evaluate My Interview** once: every answer is evaluated together in one interview report with, per answer, overall feedback, a rubric with written ratings, strengths, areas to improve, missing points, communication, suggestions and a stronger sample answer. See [Interview Preparation](#interview-preparation). |
+| **Interview Preparation** | Opens on a mode selection screen. **Get Suggestions**: job role, experience level (Beginner, Intermediate or Advanced), question category (Technical, HR, Behavioral or Mixed) and an optional focus area; result: an interview guide with **5–6 questions**, each with a suggested answer, why it works and a pro tip, plus Interview Success Tips (before, during and after the interview, and common mistakes). **Test Yourself** works on its own: the student enters a **job role**, an optional **experience level**, an **interview type** (Technical, HR / Behavioral or Mixed) and an optional focus. Result: **6 role-specific questions**, each with what it assesses and a tip. The student answers any or all of them, then selects **Evaluate My Interview** once: every answer is evaluated together in one interview report with, per answer, overall feedback, a rubric with written ratings, strengths, areas to improve, missing points, communication, suggestions and a stronger sample answer. See [Interview Preparation](#interview-preparation). |
 
 Reliability features built into the app:
 
@@ -218,8 +220,9 @@ Never commit a real API key.
   requests are retried. Each run of the independent Skill Gap Analyzer or Learning
   Roadmap form uses **1** request. A full CV Workspace run uses **3** requests (analyze,
   read, improve), up to about 9 if requests are retried. In Interview Preparation,
-  a complete interview uses **2** requests: 1 to generate the questions and 1 to evaluate
-  all answers together (more only if the student edits answers and evaluates again).
+  a complete interview (Test Yourself) uses **2** requests: 1 to generate the questions and 1 to evaluate
+  all answers together (more only if the student edits answers and evaluates again); an
+  interview guide (Get Suggestions) uses **1** request.
 
 ---
 
@@ -239,6 +242,7 @@ All endpoints accept and return JSON.
 | `/api/cv-extract` | `POST` | Same as `/api/cv-analyze` (no job description) | `200 { "data": { document, unverifiedIds, verified, removedContactDetails } }` |
 | `/api/cv-improve` | `POST` | `{ consent, document, targetRole?, jobDescription?, hints? }` (text only, no files) | `200 { "data": { items, counts } }` |
 | `/api/interview` | `POST` | Questions: `{ mode: "questions", details: { role, experienceLevel?, interviewType, focus? } }` | `200 { "data": InterviewQuestionSet }` (up to 6 questions) |
+| `/api/interview` | `POST` | Guide (Get Suggestions): `{ mode: "guide", details: { role, experienceLevel: "Beginner" \| "Intermediate" \| "Advanced", category: "Technical" \| "HR" \| "Behavioral" \| "Mixed", focus? } }` | `200 { "data": { role, overview, questions: [{ id, question, suggestedAnswer, whyItWorks, proTip }], tips: { before[], during[], after[], mistakes[] } } }` (5–6 questions) |
 | `/api/interview` | `POST` | Evaluation: `{ mode: "evaluate", details: { role, experienceLevel?, interviewType, items: [{ id, question, category?, answer }] } }` (1–6 answered questions, each answer 20–3,000 characters, 12,000 in total) | `200 { "data": { summary, priorities[], evaluations[] } }`, one evaluation per answered question (`questionId` + AnswerFeedback) |
 
 Errors are always `{ "error": "<safe, user-friendly message>" }`. Raw Gemini, SDK,
@@ -357,7 +361,9 @@ The Vercel Function Max Duration must stay **above 75 seconds** (the project use
   part of the Career Finder session. See [CV privacy model](#cv-privacy-model).
 - **Interview Preparation** (form, questions, answers and the report) is kept under
   `careerlens:interview:v1` (same tab scope, validated on restore). **Clear all**
-  removes it.
+  removes it. The open mode and the Get Suggestions form and guide are kept separately
+  under `careerlens:interview-guide:v1`; **Clear guide** removes the guide without
+  touching the mock interview.
 
 ---
 
@@ -482,6 +488,28 @@ losing saved work).
 Sidebar entry **Interview Preparation** (also a Dashboard and Landing Page card). It
 works on its own; if Career Finder has results, their titles are offered as optional
 one-click role suggestions.
+
+It opens on a **mode selection screen** with two cards: **Test Yourself** (*Start Mock
+Interview*) and **Get Suggestions** (*Explore Interview Guide*). Inside a mode, tabs
+(arrow keys supported) switch between the two and **All interview modes** returns to
+the selection screen. Both modes keep their own progress; switching, going back or
+refreshing never sends a request and never clears the other mode.
+
+### Get Suggestions
+
+The student enters a job role (required), an experience level (Beginner, Intermediate
+or Advanced), a question category (Technical, HR, Behavioral or Mixed) and an optional
+focus area, then selects **Explore Interview Guide** (`mode: "guide"`). **One** Gemini
+request returns the whole guide: 5–6 role-specific questions, each with a suggested
+answer (beginner-friendly, practical, with `[placeholders]` instead of invented
+personal facts), *Why this answer works* and a *Pro tip*, plus **Interview Success
+Tips** in four groups: before the interview, during the interview, after the interview
+and common mistakes to avoid. The server validates the input, checks the reply's shape
+(at least 5 complete questions and every tip group; otherwise retried once), removes
+duplicates and trims lengths. Changing the form afterwards marks the guide as made for
+the previous details; nothing is regenerated until the button is selected again.
+
+### Test Yourself
 
 1. **Set up:** job role (required), experience level (optional), interview type
    (Technical, HR / Behavioral or Mixed; Mixed by default) and an optional focus
