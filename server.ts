@@ -12,6 +12,7 @@ import {
 import { handleCvAnalyze } from "./src/server/cv/handlers.ts";
 import { handleCvExtract } from "./src/server/cv/extract.ts";
 import { handleCvImprove } from "./src/server/cv/improve.ts";
+import { handleInterview } from "./src/server/interview/handlers.ts";
 import { CV_LIMITS } from "./src/shared/cvLimits.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,7 +28,7 @@ if (process.argv.includes("--production")) {
 // Schemas, prompts, validation and handler logic live in src/server/ and are
 // shared with the Vercel functions in api/, so both entry points behave the same.
 
-const API_POST_ROUTES = ["/api/careers", "/api/skill-gap", "/api/roadmap", "/api/cv-analyze", "/api/cv-extract", "/api/cv-improve"];
+const API_POST_ROUTES = ["/api/careers", "/api/skill-gap", "/api/roadmap", "/api/cv-analyze", "/api/cv-extract", "/api/cv-improve", "/api/interview"];
 
 async function startServer() {
   const app = express();
@@ -66,6 +67,12 @@ async function startServer() {
   // CV Improver step 2: text only, uses the global 1mb limit above.
   app.post("/api/cv-improve", async (req, res) => {
     const result = await handleCvImprove(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  // Interview Preparation: questions, then feedback on an answer (text only, global 1mb limit).
+  app.post("/api/interview", async (req, res) => {
+    const result = await handleInterview(req.body);
     res.status(result.status).json(result.body);
   });
 
