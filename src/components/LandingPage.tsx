@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { ActiveTab } from "../types/career";
+import { AiCore, FeatureScene, HeroFloats, STEP_ICONS, TOOL_ACCENTS, Wave } from "./LandingVisuals";
 
 interface LandingPageProps {
   /** Opens the existing application (Dashboard). */
@@ -156,108 +157,113 @@ function Brand({ onClick }: { onClick?: () => void }) {
 function ProductPreview() {
   return (
     <div className="relative mx-auto w-full max-w-6xl" aria-hidden="true">
-      <div className="absolute -inset-x-6 -inset-y-4 -z-10 rounded-[2rem] bg-lavender-soft/70 blur-2xl" />
-      <div className="cl-card overflow-hidden shadow-raised">
-        <div className="flex items-center justify-between border-b border-line bg-canvas px-5 py-3">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-line" />
-            <span className="h-2.5 w-2.5 rounded-full bg-line" />
-            <span className="h-2.5 w-2.5 rounded-full bg-line" />
-          </div>
-          <span className="text-[11px] font-medium text-ink-muted">Example preview · Computer Science student</span>
-        </div>
-
-        <div className="grid gap-4 p-4 text-left sm:grid-cols-2 sm:p-6 lg:grid-cols-5">
-          {/* Career Finder */}
-          <div className="rounded-control border border-line bg-surface p-4">
-            <span className="cl-badge">
-              <Compass className="h-3 w-3" /> Career Finder
-            </span>
-            <p className="mt-3 font-display text-base font-bold text-ink">Data Analyst</p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-muted">Turn data into decisions for real-world problems.</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {["SQL", "Python", "Statistics"].map((skill) => (
-                <span key={skill} className="rounded-pill border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink">
-                  {skill}
-                </span>
-              ))}
+      <span className="lp-orb absolute left-1/2 top-0 z-10 h-14 w-14 -translate-x-1/2 -translate-y-1/2 sm:h-[4.5rem] sm:w-[4.5rem] sm:-translate-y-1/3">
+        <Sparkles className="h-8 w-8" />
+      </span>
+      <div className="lp-frame">
+        <div className="lp-window overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b border-line bg-canvas/70 px-5 pb-3 pt-10 sm:pt-3">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--lp-dot-pink)]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-lavender" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--lp-dot-blue)]" />
             </div>
+            <span className="text-[11px] font-medium text-ink-muted">Example preview · Computer Science student</span>
           </div>
 
-          {/* Skill Gap Analyzer */}
-          <div className="rounded-control border border-line bg-surface p-4">
-            <span className="cl-badge">
-              <BarChart3 className="h-3 w-3" /> Skill Gap
-            </span>
-            <ul className="mt-3 space-y-2.5 text-sm">
-              <li className="flex items-center gap-2 text-ink">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> SQL foundations
-              </li>
-              <li className="flex items-center gap-2 text-ink">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Python basics
-              </li>
-              <li className="flex items-center gap-2 text-ink">
-                <Target className="h-4 w-4 shrink-0 text-primary" /> Statistics
-              </li>
-              <li className="flex items-center gap-2 text-ink">
-                <Target className="h-4 w-4 shrink-0 text-primary" /> Data visualization
-              </li>
-            </ul>
-          </div>
-
-          {/* Learning Roadmap */}
-          <div className="rounded-control border border-line bg-surface p-4">
-            <span className="cl-badge">
-              <Map className="h-3 w-3" /> Roadmap
-            </span>
-            <ol className="mt-3 space-y-2">
-              {["Foundations", "Core skills", "Portfolio projects", "Job readiness"].map((stage, i) => (
-                <li key={stage} className="flex items-center gap-2.5 text-sm text-ink">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-pill font-mono text-[11px] font-semibold ${
-                      i === 0 ? "bg-primary text-white" : "bg-lavender-soft text-primary-strong"
-                    }`}
-                  >
-                    {i + 1}
+          <AiCore />
+          <div className="grid gap-4 p-4 pt-0 text-left sm:grid-cols-2 sm:p-6 sm:pt-0 lg:grid-cols-5">
+            {/* Career Finder */}
+            <div data-tool-accent="finder" className="lp-tile rounded-control p-4">
+              <span className="cl-badge">
+                <Compass className="h-3 w-3" /> Career Finder
+              </span>
+              <p className="mt-3 font-display text-base font-bold text-ink">Data Analyst</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">Turn data into decisions for real-world problems.</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {["SQL", "Python", "Statistics"].map((skill) => (
+                  <span key={skill} className="rounded-pill border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                    {skill}
                   </span>
-                  {stage}
+                ))}
+              </div>
+            </div>
+
+            {/* Skill Gap Analyzer */}
+            <div data-tool-accent="skill-gap" className="lp-tile rounded-control p-4">
+              <span className="cl-badge">
+                <BarChart3 className="h-3 w-3" /> Skill Gap
+              </span>
+              <ul className="mt-3 space-y-2.5 text-sm">
+                <li className="flex items-center gap-2 text-ink">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> SQL foundations
                 </li>
-              ))}
-            </ol>
-          </div>
+                <li className="flex items-center gap-2 text-ink">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Python basics
+                </li>
+                <li className="flex items-center gap-2 text-ink">
+                  <Target className="h-4 w-4 shrink-0 text-primary" /> Statistics
+                </li>
+                <li className="flex items-center gap-2 text-ink">
+                  <Target className="h-4 w-4 shrink-0 text-primary" /> Data visualization
+                </li>
+              </ul>
+            </div>
 
-          {/* CV Workspace */}
-          <div className="rounded-control border border-line bg-surface p-4">
-            <span className="cl-badge">
-              <FileText className="h-3 w-3" /> CV Workspace
-            </span>
-            <ul className="mt-3 space-y-2.5 text-sm">
-              <li className="flex items-center gap-2 text-ink">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Clear structure
-              </li>
-              <li className="flex items-center gap-2 text-ink">
-                <Sparkles className="h-4 w-4 shrink-0 text-primary" /> Stronger project wording
-              </li>
-              <li className="flex items-center gap-2 text-ink">
-                <Target className="h-4 w-4 shrink-0 text-primary" /> Add measurable results
-              </li>
-            </ul>
-          </div>
+            {/* Learning Roadmap */}
+            <div data-tool-accent="roadmap" className="lp-tile rounded-control p-4">
+              <span className="cl-badge">
+                <Map className="h-3 w-3" /> Roadmap
+              </span>
+              <ol className="mt-3 space-y-2">
+                {["Foundations", "Core skills", "Portfolio projects", "Job readiness"].map((stage, i) => (
+                  <li key={stage} className="flex items-center gap-2.5 text-sm text-ink">
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-pill font-mono text-[11px] font-semibold ${
+                        i === 0 ? "bg-primary text-white" : "bg-lavender-soft text-primary-strong"
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                    {stage}
+                  </li>
+                ))}
+              </ol>
+            </div>
 
-          {/* Interview Preparation (spans both columns when it would sit alone in a row) */}
-          <div className="rounded-control border border-line bg-surface p-4 sm:col-span-2 lg:col-span-1">
-            <span className="cl-badge">
-              <MessagesSquare className="h-3 w-3" /> Interview
-            </span>
-            <p className="mt-3 text-sm font-semibold leading-snug text-ink">Tell me about a dashboard you built.</p>
-            <ul className="mt-3 space-y-2.5 text-sm">
-              <li className="flex items-center gap-2 text-ink">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Clear structure
-              </li>
-              <li className="flex items-center gap-2 text-ink">
-                <Target className="h-4 w-4 shrink-0 text-primary" /> Show the impact
-              </li>
-            </ul>
+            {/* CV Workspace */}
+            <div data-tool-accent="cv" className="lp-tile rounded-control p-4">
+              <span className="cl-badge">
+                <FileText className="h-3 w-3" /> CV Workspace
+              </span>
+              <ul className="mt-3 space-y-2.5 text-sm">
+                <li className="flex items-center gap-2 text-ink">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Clear structure
+                </li>
+                <li className="flex items-center gap-2 text-ink">
+                  <Sparkles className="h-4 w-4 shrink-0 text-primary" /> Stronger project wording
+                </li>
+                <li className="flex items-center gap-2 text-ink">
+                  <Target className="h-4 w-4 shrink-0 text-primary" /> Add measurable results
+                </li>
+              </ul>
+            </div>
+
+            {/* Interview Preparation (spans both columns when it would sit alone in a row) */}
+            <div data-tool-accent="interview" className="lp-tile rounded-control p-4 sm:col-span-2 lg:col-span-1">
+              <span className="cl-badge">
+                <MessagesSquare className="h-3 w-3" /> Interview
+              </span>
+              <p className="mt-3 text-sm font-semibold leading-snug text-ink">Tell me about a dashboard you built.</p>
+              <ul className="mt-3 space-y-2.5 text-sm">
+                <li className="flex items-center gap-2 text-ink">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> Clear structure
+                </li>
+                <li className="flex items-center gap-2 text-ink">
+                  <Target className="h-4 w-4 shrink-0 text-primary" /> Show the impact
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -313,7 +319,7 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
   const scrollToTop = () => window.scrollTo({ top: 0 });
 
   return (
-    <div ref={pageRef} className="min-h-screen bg-canvas text-ink">
+    <div ref={pageRef} className="lp min-h-screen bg-canvas text-ink">
       <button
         type="button"
         className="cl-skip-link"
@@ -322,7 +328,7 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
         Skip to main content
       </button>
       {/* Navigation */}
-      <header className="sticky top-0 z-40 border-b border-line/80 bg-surface/90 backdrop-blur-md">
+      <header className="lp-header sticky top-0 z-40 backdrop-blur-md">
         <nav className="cl-container flex h-16 items-center justify-between gap-4" aria-label="Main navigation">
           <Brand onClick={scrollToTop} />
 
@@ -393,18 +399,19 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
       <main id="main-content" tabIndex={-1} className="focus:outline-none">
         {/* Hero */}
         <section id="home" className="cl-hero-bg scroll-mt-20 overflow-hidden">
-          <div className="cl-container py-[var(--space-section)]">
+          <div className="cl-container relative pb-28 pt-12 sm:pb-36 sm:pt-16">
+            <HeroFloats />
             <div className="cl-stagger mx-auto max-w-3xl text-center">
               <p className="cl-badge">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 AI career guidance for students
               </p>
               {/* Each sentence of the tagline on its own line (sm and up). */}
-              <h1 className="mt-5 text-display font-extrabold text-ink">
+              <h1 className="mt-6 text-display font-extrabold text-ink xl:-mx-36">
                 Don't Just Dream About Your Future.{" "}
                 <span className="cl-text-gradient block">Build It.</span>
               </h1>
-              <p className="mx-auto mt-5 max-w-reading text-lg leading-relaxed text-ink-muted">
+              <p className="mx-auto mt-5 max-w-reading text-lg leading-relaxed text-ink-muted sm:text-xl sm:leading-relaxed">
                 From finding your career path to strengthening your skills, CV, and interview confidence — take your
                 next step with CareerLens AI.
               </p>
@@ -423,85 +430,100 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               <ProductPreview />
             </div>
           </div>
+          <Wave fill="#ffffff" />
         </section>
 
         {/* Features */}
-        <section id="features" className="cl-section-tint scroll-mt-20 border-y border-line/70 py-[var(--space-section)]">
+        <section id="features" className="cl-section-tint relative scroll-mt-12 overflow-hidden pb-32 pt-[var(--space-section)] sm:pb-44">
           <div className="cl-container">
             <div className="cl-reveal mx-auto max-w-reading text-center">
               <p className="cl-eyebrow">Features</p>
-              <h2 className="mt-2 text-heading font-bold text-ink">Everything you need to plan your next step</h2>
+              <h2 className="mt-4 text-heading font-bold text-ink">Everything you need to plan your next step</h2>
               <p className="mt-3 text-ink-muted">
                 Five tools for exploring careers, closing skill gaps, planning your learning, strengthening your CV and practicing for interviews. Each one works on its own, and they share results when you use them together.
               </p>
             </div>
 
-            <ul className="cl-reveal-group mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {FEATURES.map(({ tab, icon: Icon, title, description, points, cta }) => (
-                <li key={tab} className="cl-card cl-card-interactive cl-accent-top flex flex-col p-6">
-                  <span className="cl-icon-tile flex h-11 w-11 items-center justify-center rounded-control">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-5 text-subheading font-bold text-ink">{title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">{description}</p>
-                  <ul className="mt-4 space-y-2">
-                    {points.map((point) => (
-                      <li key={point} className="flex items-start gap-2 text-sm text-ink">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    type="button"
-                    onClick={() => onOpenFeature(tab)}
-                    className="cl-btn cl-btn-secondary mt-6 w-full"
-                    aria-label={`Open ${title}`}
-                  >
-                    {cta}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
+            <ul className="cl-reveal-group mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {FEATURES.map(({ tab, icon: Icon, title, description, points, cta }, i) => (
+                // The first card is wide, so the five cards fill complete rows at every width.
+                <li
+                  key={tab}
+                  data-tool-accent={tab}
+                  className={`cl-card cl-card-interactive cl-accent-top lp-feature flex flex-col overflow-hidden ${i === 0 ? "md:col-span-2 md:flex-row-reverse" : ""}`}
+                >
+                  <FeatureScene tab={tab} className={i === 0 ? "md:w-1/2" : ""} />
+                  <div className="flex flex-1 flex-col p-6 sm:p-7">
+                    <span className="lp-icon flex h-12 w-12 items-center justify-center rounded-2xl">
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-5 text-xl font-bold tracking-tight text-ink">{title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{description}</p>
+                    <ul className="mb-6 mt-4 space-y-2">
+                      {points.map((point) => (
+                        <li key={point} className="flex items-start gap-2 text-sm text-ink">
+                          <CheckCircle2 className="lp-accent-text mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                          {point}
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={() => onOpenFeature(tab)}
+                      className="cl-btn cl-btn-secondary mt-auto w-full"
+                      aria-label={`Open ${title}`}
+                    >
+                      {cta}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
           </div>
+          <Wave fill="#e9ddfb" flip />
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" className="scroll-mt-20 py-[var(--space-section)]">
+        <section id="how-it-works" className="lp-steps-bg relative scroll-mt-12 overflow-hidden pb-32 pt-[var(--space-section)] sm:pb-44">
           <div className="cl-container">
             <div className="cl-reveal mx-auto max-w-reading text-center">
               <p className="cl-eyebrow">How it works</p>
-              <h2 className="mt-2 text-heading font-bold text-ink">From curiosity to a plan</h2>
+              <h2 className="mt-4 text-heading font-bold text-ink">From curiosity to a plan</h2>
               <p className="mt-3 text-ink-muted">A suggested path. Every tool also works on its own, so start wherever you are.</p>
             </div>
-            <div className="relative mt-12">
+            <div className="relative mt-14">
               {/* Connector between the five steps (decorative, shown only when they sit in one row). */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[10%] top-11 hidden border-t border-dashed border-lavender xl:block"
+                className="pointer-events-none absolute inset-x-[10%] top-11 hidden border-t-2 border-dashed border-lavender/70 xl:block"
               />
               <ol className="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-5">
-                {STEPS.map((step, i) => (
-                  <li key={step.title} className="cl-card relative p-6">
-                    <span className="cl-icon-tile-solid flex h-10 w-10 items-center justify-center rounded-pill font-mono text-sm font-semibold">
-                      {i + 1}
-                    </span>
-                    <h3 className="mt-4 text-subheading font-bold text-ink">{step.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{step.text}</p>
-                  </li>
-                ))}
+                {STEPS.map((step, i) => {
+                  const StepIcon = STEP_ICONS[i];
+                  return (
+                    <li key={step.title} data-tool-accent={TOOL_ACCENTS[i]} className="cl-card lp-step relative p-6 md:last:col-span-2 xl:last:col-span-1">
+                      <StepIcon className="lp-ghost absolute right-5 top-6 h-9 w-9" strokeWidth={1.5} aria-hidden="true" />
+                      <span className="cl-icon-tile-solid flex h-10 w-10 items-center justify-center rounded-pill font-mono text-sm font-semibold">
+                        {i + 1}
+                      </span>
+                      <h3 className="mt-6 text-subheading font-bold text-ink">{step.title}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-muted">{step.text}</p>
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           </div>
+          <Wave fill="#ffffff" />
         </section>
 
         {/* Why CareerLens AI */}
-        <section id="about" className="scroll-mt-20 border-y border-line bg-surface py-[var(--space-section)]">
-          <div className="cl-container grid gap-12 lg:grid-cols-[2fr_3fr] lg:gap-16">
+        <section id="about" className="lp-about-bg relative scroll-mt-12 overflow-hidden py-[var(--space-section)]">
+          <div className="cl-container grid items-center gap-12 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
             <div className="cl-reveal">
               <p className="cl-eyebrow">Why CareerLens AI</p>
-              <h2 className="mt-2 text-heading font-bold text-ink">Career guidance designed for students</h2>
+              <h2 className="mt-4 text-heading font-bold text-ink [text-wrap:wrap]">Career guidance designed for students</h2>
               <p className="mt-4 leading-relaxed text-ink-muted">
                 Choosing a career path can feel overwhelming. CareerLens AI turns what you already know about
                 yourself into clear options and a practical plan, so you can focus on learning the right things.
@@ -512,12 +534,12 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               </p>
             </div>
             <ul className="cl-reveal-group grid gap-5 sm:grid-cols-2">
-              {VALUES.map(({ icon: Icon, title, text }) => (
-                <li key={title} className="cl-card p-5">
+              {VALUES.map(({ icon: Icon, title, text }, i) => (
+                <li key={title} data-tool-accent={TOOL_ACCENTS[i]} className="cl-card lp-value p-6">
                   <span className="cl-icon-tile flex h-10 w-10 items-center justify-center rounded-control">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-3 font-display text-base font-bold text-ink">{title}</h3>
+                  <h3 className="mt-5 font-display text-lg font-bold text-ink">{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{text}</p>
                 </li>
               ))}
@@ -526,13 +548,19 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
         </section>
 
         {/* Final CTA */}
-        <section className="py-[var(--space-section)]">
+        <section className="lp-cta-bg relative overflow-hidden pb-32 pt-12 sm:pb-40">
           <div className="cl-container">
-            <div className="cl-reveal cl-cta-panel rounded-panel px-6 py-12 text-center sm:px-12 sm:py-16">
+            <div className="cl-reveal cl-cta-panel px-6 py-14 text-center sm:px-12 sm:py-20">
+              <span className="lp-ring -left-24 -top-24 h-72 w-72" aria-hidden="true" />
+              <span className="lp-ring -left-10 -top-10 h-44 w-44" aria-hidden="true" />
+              <span className="lp-ring -bottom-40 -right-40 h-72 w-72 lg:-bottom-28 lg:-right-20 lg:h-80 lg:w-80" aria-hidden="true" />
+              <span className="lp-orb lp-float mx-auto mb-8 h-16 w-16" aria-hidden="true">
+                <Sparkles className="h-7 w-7" />
+              </span>
               <h2 className="mx-auto max-w-reading text-heading font-bold text-white">
                 Start your career discovery journey
               </h2>
-              <p className="mx-auto mt-3 max-w-reading text-white/80">
+              <p className="mx-auto mt-3 max-w-reading text-lg text-white/95">
                 Tell CareerLens AI about yourself and get personalized career paths, a skill gap analysis and a
                 learning roadmap.
               </p>
@@ -542,18 +570,20 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               </button>
             </div>
           </div>
+          <Wave fill="#e9ddfb" flip />
         </section>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-line bg-surface">
-        <div className="cl-container flex flex-col gap-8 py-10 md:flex-row md:items-start md:justify-between">
+      <footer className="lp-footer">
+        <div className="cl-container grid gap-10 pb-12 pt-10 md:grid-cols-[1.2fr_0.8fr_1fr] lg:grid-cols-[1.2fr_0.9fr_1.6fr]">
           <div>
             <Brand />
             <p className="mt-3 text-sm text-ink-muted">Discover Your Career. Build Your Future.</p>
           </div>
           <nav aria-label="Footer navigation">
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <p className="font-display text-sm font-bold text-ink">Explore</p>
+            <ul className="mt-2 grid grid-cols-2 gap-x-6 text-sm md:grid-cols-1 lg:grid-cols-2">
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
                   <a href={link.href} className="inline-flex min-h-11 items-center text-ink-muted transition-colors hover:text-ink">
@@ -568,8 +598,25 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               </li>
             </ul>
           </nav>
+          <nav aria-label="Footer tools">
+            <p className="font-display text-sm font-bold text-ink">Tools</p>
+            <ul className="mt-2 grid gap-x-6 text-sm sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+              {FEATURES.map(({ tab, icon: Icon, title }) => (
+                <li key={tab} data-tool-accent={tab}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenFeature(tab)}
+                    className="inline-flex min-h-11 items-center gap-2 text-left text-ink-muted transition-colors hover:text-ink"
+                  >
+                    <Icon className="lp-accent-text h-4 w-4 shrink-0" aria-hidden="true" />
+                    {title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
-        <div className="border-t border-line">
+        <div className="border-t border-lavender/30">
           <p className="cl-container py-5 text-xs text-ink-muted">
             CareerLens AI · Career guidance powered by Google Gemini.
           </p>

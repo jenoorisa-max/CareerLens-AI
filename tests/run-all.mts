@@ -30,6 +30,7 @@ const SUITES = [
   "tests/frontend/form-limits.test.mts",         // Career Finder input limits match the server
   "tests/frontend/design-tokens.test.mts",       // Phase 1 design tokens, fonts, safe naming, contrast
   "tests/frontend/landing.test.mts",             // Phase 1 Landing Page content, structure, honesty rules
+  "tests/frontend/landing-theme.test.mts",       // Premium Lavender homepage: scoping, contrast, tool accents, motion, footer
   "tests/frontend/dashboard.test.mts",           // Phase 1 Dashboard journey logic and overview (real data only)
   "tests/frontend/career-finder.test.mts",       // Phase 1 Career Finder structure, states, accessibility
   "tests/frontend/skill-gap.test.mts",           // Phase 1 Skill Gap Analyzer structure, states, accessibility

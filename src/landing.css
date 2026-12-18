@@ -1,0 +1,404 @@
+/* =============================================================================
+   Landing Page only: the Premium Lavender theme.
+
+   Everything here is scoped to .lp (the Landing Page root) or uses lp- classes,
+   so the Dashboard and the five tools keep their own look. .lp re-points the
+   shared design tokens (src/index.css) at the homepage palette, which restyles
+   the shared cl-* classes and token utilities inside the page.
+
+   Palette: soft lavender #F7F2FF, light violet #E9DDFB, primary purple #9B72CF,
+   deep lavender #7651A8, soft pink #F4DDF2, subtle blue #DDEBFF, white.
+   #9B72CF is too light for small text (3.9:1 on white), so it is used for
+   decoration and large gradient text; text and buttons use #7651A8 or deeper
+   (tests/frontend/landing-theme.test.mts).
+
+   Motion: only small loops on decorative elements; the reduced-motion safety
+   net in src/index.css switches all of it off.
+   ========================================================================== */
+
+@layer components {
+  .lp {
+    --color-primary: #7651a8;
+    --color-primary-strong: #64428f;
+    --color-primary-deep: #533579;
+    --color-lavender: #9b72cf;
+    --color-lavender-soft: #f1e8fd;
+    --color-canvas: #f7f2ff;
+    --color-ink: #21163a;
+    --color-ink-muted: #5c5175;
+    --color-line: #e4d8f5;
+    --color-focus: #7651a8;
+    --text-display: clamp(2.25rem, 1.45rem + 3.2vw, 3.75rem);
+    --text-display--line-height: 1.08;
+    --text-display--letter-spacing: -0.03em;
+    --text-heading: clamp(1.75rem, 1.3rem + 1.8vw, 2.625rem);
+    --text-heading--line-height: 1.15;
+    --text-heading--letter-spacing: -0.025em;
+    --shadow-card: 0 1px 2px rgb(83 53 121 / 0.05), 0 12px 28px -18px rgb(83 53 121 / 0.28);
+    --shadow-card-hover: 0 2px 4px rgb(83 53 121 / 0.05), 0 26px 48px -22px rgb(83 53 121 / 0.42);
+
+    --lp-violet: #e9ddfb;
+    --lp-pink: #f4ddf2;
+    --lp-blue: #ddebff;
+    --lp-dot-pink: #d18fc6;
+    --lp-dot-blue: #7fa6e8;
+  }
+
+  /* --- One accent per tool: strong (text, icons), mid (decoration), tint (surfaces) --- */
+  .lp [data-tool-accent] { --a-strong: #64428f; --a-mid: #9b72cf; --a-tint: #e9ddfb; }
+  .lp [data-tool-accent="skill-gap"] { --a-strong: #35599c; --a-mid: #7fa6e8; --a-tint: #ddebff; }
+  .lp [data-tool-accent="roadmap"] { --a-strong: #8c3d7d; --a-mid: #d18fc6; --a-tint: #f4ddf2; }
+  .lp [data-tool-accent="cv"] { --a-strong: #4a4aa3; --a-mid: #8f8fe0; --a-tint: #e3e4ff; }
+  .lp [data-tool-accent="interview"] { --a-strong: #7b3a94; --a-mid: #bd83d3; --a-tint: #f0dcfa; }
+
+  /* --- Header --- */
+  .lp-header {
+    border-bottom: 1px solid rgb(155 114 207 / 0.2);
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.9), rgb(250 246 255 / 0.88));
+    box-shadow: 0 8px 30px -24px rgb(83 53 121 / 0.55);
+  }
+
+  /* --- Buttons --- */
+  .lp .cl-btn-primary {
+    background-color: #7651a8;
+    background-image: linear-gradient(120deg, #875abb, #7651a8 60%, #6a4799);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      0 12px 26px -12px rgb(118 81 168 / 0.85);
+  }
+  .lp .cl-btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(120deg, #7651a8, #64428f 60%, #533579);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.24),
+      0 18px 34px -14px rgb(118 81 168 / 0.95);
+  }
+  .lp .cl-btn-secondary {
+    border-color: rgb(155 114 207 / 0.38);
+    background: rgb(255 255 255 / 0.82);
+  }
+
+  /* --- Headline gradient (large text only) --- */
+  .lp .cl-text-gradient {
+    padding-bottom: 0.08em;
+    background-image: linear-gradient(95deg, #64428f 20%, #8a5cc0 50%, #b0589f 80%);
+  }
+  .lp .cl-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid rgb(155 114 207 / 0.3);
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.75);
+    padding: 0.3rem 0.85rem;
+    color: var(--color-primary-strong);
+  }
+  .lp .cl-eyebrow::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #9b72cf, #d18fc6);
+  }
+
+  /* --- Section backgrounds. Each starts with the colour the wave above it uses. --- */
+  .lp .cl-hero-bg::before {
+    background:
+      radial-gradient(44rem 30rem at 8% 2%, rgb(155 114 207 / 0.34), transparent 68%),
+      radial-gradient(40rem 28rem at 96% 8%, rgb(244 190 236 / 0.55), transparent 68%),
+      radial-gradient(46rem 26rem at 50% 62%, rgb(190 214 255 / 0.6), transparent 70%),
+      linear-gradient(180deg, #e9ddfb, #f7f2ff 52%, #efe4fd);
+  }
+  .lp .cl-hero-bg::after {
+    background-image: radial-gradient(rgb(118 81 168 / 0.2) 1px, transparent 1.4px);
+    background-size: 26px 26px;
+    -webkit-mask-image: radial-gradient(60rem 34rem at 50% 18rem, transparent 34%, #000 62%, transparent 100%);
+    mask-image: radial-gradient(60rem 34rem at 50% 18rem, transparent 34%, #000 62%, transparent 100%);
+  }
+  .lp .cl-section-tint {
+    background:
+      radial-gradient(36rem 26rem at 100% 34%, rgb(244 221 242 / 0.75), transparent 70%),
+      radial-gradient(40rem 26rem at 0% 66%, rgb(221 235 255 / 0.85), transparent 70%),
+      linear-gradient(180deg, #ffffff, #faf7ff);
+  }
+  .lp-steps-bg {
+    background:
+      radial-gradient(38rem 20rem at 12% 48%, rgb(255 255 255 / 0.75), transparent 70%),
+      radial-gradient(40rem 20rem at 92% 52%, rgb(244 221 242 / 0.95), transparent 70%),
+      linear-gradient(180deg, #e9ddfb, #f1e8fd);
+  }
+  .lp-about-bg {
+    background:
+      radial-gradient(40rem 18rem at 4% 50%, rgb(221 235 255 / 0.9), transparent 70%),
+      radial-gradient(36rem 18rem at 98% 50%, rgb(244 221 242 / 0.8), transparent 70%),
+      linear-gradient(180deg, #ffffff, #fbf8ff);
+  }
+  .lp-cta-bg {
+    background: linear-gradient(180deg, #fbf8ff, #f7f2ff);
+  }
+
+  /* Curved transition at the bottom edge of a section, in the next section's colour. */
+  .lp-wave {
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    width: 100%;
+    height: clamp(2rem, 5vw, 5rem);
+    pointer-events: none;
+  }
+
+  /* --- Hero showcase: a glass-framed window with an AI core feeding the five tools --- */
+  .lp-frame {
+    border: 1px solid rgb(255 255 255 / 0.9);
+    border-radius: 1.75rem;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.72), rgb(233 221 251 / 0.5));
+    padding: clamp(0.4rem, 1vw, 0.75rem);
+    box-shadow:
+      0 0 0 1px rgb(155 114 207 / 0.2),
+      0 50px 90px -46px rgb(83 53 121 / 0.6),
+      0 18px 44px -30px rgb(209 143 198 / 0.7);
+  }
+  .lp-window {
+    border: 1px solid rgb(155 114 207 / 0.22);
+    border-radius: 1.2rem;
+    background: linear-gradient(180deg, #ffffff, #fbf8ff);
+  }
+  .lp-tile {
+    border: 1px solid color-mix(in srgb, var(--a-mid) 38%, #ffffff);
+    background: linear-gradient(170deg, color-mix(in srgb, var(--a-tint) 72%, #ffffff), #ffffff 62%);
+    box-shadow: 0 16px 26px -22px var(--a-strong);
+  }
+  .lp .lp-tile .cl-badge {
+    background: #ffffff;
+    color: var(--a-strong);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--a-mid) 35%, #ffffff);
+  }
+
+  .lp-orb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #ffffff;
+    background:
+      radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.85), transparent 30%),
+      radial-gradient(circle at 70% 78%, #d18fc6, transparent 55%),
+      linear-gradient(145deg, #a981dc, #7651a8 60%, #533579);
+    box-shadow:
+      inset 0 -8px 18px rgb(83 53 121 / 0.5),
+      0 0 0 8px rgb(255 255 255 / 0.65),
+      0 0 0 9px rgb(155 114 207 / 0.3),
+      0 18px 38px -10px rgb(118 81 168 / 0.85);
+  }
+  .lp-orb::after {
+    content: "";
+    position: absolute;
+    inset: -0.55rem;
+    border: 2px solid rgb(155 114 207 / 0.55);
+    border-radius: 50%;
+    animation: lpPulse 3.6s var(--ease-smooth) infinite;
+  }
+  .lp-beam {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 5 8;
+    vector-effect: non-scaling-stroke;
+    animation: lpFlow 2.4s linear infinite;
+  }
+
+  /* Floating interface cards beside the headline (wide screens only). */
+  .lp-float-card {
+    border: 1px solid rgb(255 255 255 / 0.95);
+    border-radius: 1.15rem;
+    background: linear-gradient(155deg, rgb(255 255 255 / 0.95), color-mix(in srgb, var(--a-tint) 65%, rgb(255 255 255 / 0.9)));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--a-mid) 26%, transparent),
+      0 28px 48px -26px rgb(83 53 121 / 0.55);
+  }
+  .lp-icon {
+    color: #ffffff;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--a-strong) 72%, var(--a-mid)), var(--a-strong));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 12px 20px -10px var(--a-strong);
+  }
+  .lp-line {
+    display: block;
+    height: 0.4rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--a-mid) 30%, #ffffff);
+  }
+  .lp-line-strong {
+    background: linear-gradient(90deg, var(--a-strong), var(--a-mid));
+  }
+
+  .lp-float { animation: lpFloat 7s ease-in-out infinite alternate; }
+  .lp-float-slow { animation: lpFloat 9s ease-in-out -3s infinite alternate-reverse; }
+
+  /* --- Feature cards --- */
+  .lp .lp-feature {
+    position: relative;
+    isolation: isolate;
+    border-color: color-mix(in srgb, var(--a-mid) 32%, #ffffff);
+    border-radius: 1.5rem;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(90deg, var(--a-strong), var(--a-mid)),
+      linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--a-tint) 30%, #ffffff));
+    background-size: 100% 4px, 100% 100%;
+    background-position: top, top;
+    background-repeat: no-repeat;
+    transition-duration: 350ms;
+  }
+  .lp .lp-feature:hover,
+  .lp .lp-feature:focus-within {
+    border-color: var(--a-mid);
+    box-shadow: 0 34px 60px -30px color-mix(in srgb, var(--a-strong) 75%, transparent);
+    transform: translateY(-6px);
+  }
+  .lp-feature .lp-scene {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 13.75rem;
+    background:
+      radial-gradient(14rem 9rem at 82% 8%, rgb(255 255 255 / 0.95), transparent 70%),
+      radial-gradient(color-mix(in srgb, var(--a-mid) 45%, transparent) 1px, transparent 1.4px) 0 0 / 16px 16px,
+      linear-gradient(140deg, var(--a-tint), color-mix(in srgb, var(--a-mid) 34%, #ffffff));
+  }
+  .lp-scene-art {
+    transition: transform 450ms var(--ease-smooth);
+  }
+  .lp-feature:hover .lp-scene-art {
+    transform: scale(1.035);
+  }
+  .lp-sheet {
+    border: 1px solid rgb(255 255 255 / 0.95);
+    border-radius: 0.9rem;
+    background: rgb(255 255 255 / 0.94);
+    box-shadow: 0 16px 30px -18px color-mix(in srgb, var(--a-strong) 80%, transparent);
+  }
+  .lp .lp-feature .cl-btn-secondary {
+    border-color: color-mix(in srgb, var(--a-mid) 45%, #ffffff);
+    background: color-mix(in srgb, var(--a-tint) 55%, #ffffff);
+    color: var(--a-strong);
+  }
+  .lp .lp-feature .cl-btn-secondary:hover {
+    border-color: var(--a-strong);
+    background: var(--a-strong);
+    color: #ffffff;
+  }
+  .lp-accent-text { color: var(--a-strong); }
+
+  /* --- Steps, values --- */
+  .lp .lp-step {
+    overflow: hidden;
+    border-color: rgb(255 255 255 / 0.95);
+    border-radius: 1.4rem;
+    background: linear-gradient(180deg, #ffffff 45%, color-mix(in srgb, var(--a-tint) 62%, #ffffff));
+    transition: transform 300ms var(--ease-smooth), box-shadow 300ms var(--ease-smooth);
+  }
+  .lp .lp-step:hover,
+  .lp .lp-value:hover {
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-4px);
+  }
+  .lp .lp-step .cl-icon-tile-solid,
+  .lp .lp-value .cl-icon-tile {
+    color: #ffffff;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--a-strong) 72%, var(--a-mid)), var(--a-strong));
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--a-tint) 70%, #ffffff), 0 12px 20px -10px var(--a-strong);
+  }
+  .lp-ghost {
+    color: color-mix(in srgb, var(--a-mid) 42%, #ffffff);
+  }
+  .lp .lp-value {
+    border-color: color-mix(in srgb, var(--a-mid) 30%, #ffffff);
+    border-radius: 1.4rem;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--a-tint) 78%, #ffffff), #ffffff 70%);
+    transition: transform 300ms var(--ease-smooth), box-shadow 300ms var(--ease-smooth);
+  }
+
+  /* --- Final call to action: the one deep, saturated moment on the page --- */
+  .lp .cl-cta-panel {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 2rem;
+    background:
+      radial-gradient(28rem 18rem at 100% 0%, rgb(209 143 198 / 0.5), transparent 70%),
+      radial-gradient(28rem 18rem at 0% 100%, rgb(127 166 232 / 0.42), transparent 70%),
+      linear-gradient(120deg, #64428f, #7651a8 50%, #64428f);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 44px 80px -44px rgb(83 53 121 / 0.9);
+  }
+  .lp .cl-cta-panel .lp-orb {
+    color: #64428f;
+    background: radial-gradient(circle at 34% 28%, #ffffff, #f4ddf2 55%, #c9acee);
+    box-shadow:
+      0 0 0 8px rgb(255 255 255 / 0.16),
+      0 0 44px rgb(244 221 242 / 0.6);
+  }
+  .lp .cl-cta-panel .lp-orb::after {
+    border-color: rgb(255 255 255 / 0.55);
+  }
+  .lp .cl-cta-panel .cl-btn-primary {
+    background-color: #ffffff;
+    background-image: none;
+    color: #533579;
+    box-shadow: 0 18px 34px -16px rgb(33 22 58 / 0.75);
+  }
+  .lp .cl-cta-panel .cl-btn-primary:hover {
+    background-color: #f1e8fd;
+  }
+  .lp .cl-cta-panel .cl-btn-primary:focus-visible {
+    outline-color: #ffffff;
+  }
+  .lp-ring {
+    position: absolute;
+    z-index: -1;
+    border: 1px solid rgb(255 255 255 / 0.22);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  /* --- Footer --- */
+  .lp-footer {
+    background:
+      radial-gradient(38rem 20rem at 0% 100%, rgb(221 235 255 / 0.9), transparent 70%),
+      radial-gradient(38rem 16rem at 100% 100%, rgb(244 221 242 / 0.95), transparent 70%),
+      linear-gradient(180deg, #e9ddfb, #f1e8fd);
+  }
+}
+
+@keyframes lpFloat {
+  from { translate: 0 -5px; }
+  to { translate: 0 7px; }
+}
+@keyframes lpPulse {
+  0% { opacity: 0.9; scale: 0.96; }
+  70%, 100% { opacity: 0; scale: 1.32; }
+}
+@keyframes lpFlow {
+  to { stroke-dashoffset: -26; }
+}
+
+/* Reduced motion: no floating, pulsing, or hover lifts on the homepage. */
+@media (prefers-reduced-motion: reduce) {
+  .lp .lp-float,
+  .lp .lp-float-slow,
+  .lp .lp-orb::after,
+  .lp .lp-beam {
+    animation: none;
+  }
+  .lp .lp-feature:hover,
+  .lp .lp-feature:focus-within,
+  .lp .lp-step:hover,
+  .lp .lp-value:hover,
+  .lp .lp-feature:hover .lp-scene-art {
+    transform: none;
+  }
+}
