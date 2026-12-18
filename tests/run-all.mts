@@ -32,6 +32,7 @@ const SUITES = [
   "tests/frontend/landing.test.mts",             // Phase 1 Landing Page content, structure, honesty rules
   "tests/frontend/landing-theme.test.mts",       // Premium Lavender homepage: scoping, contrast, tool accents, motion, footer
   "tests/frontend/social-metadata.test.mts",     // Link previews and SEO: approved homepage wording, absolute URLs, share image
+  "tests/frontend/app-theme.test.mts",           // Premium Lavender app pages: scoping (homepage untouched), contrast, tool accents
   "tests/frontend/dashboard.test.mts",           // Phase 1 Dashboard journey logic and overview (real data only)
   "tests/frontend/career-finder.test.mts",       // Phase 1 Career Finder structure, states, accessibility
   "tests/frontend/skill-gap.test.mts",           // Phase 1 Skill Gap Analyzer structure, states, accessibility

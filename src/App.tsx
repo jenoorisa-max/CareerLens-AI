@@ -627,7 +627,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen cl-app-bg">
+    <div className="min-h-screen cl-app-bg" data-tool-accent={activeTab}>
       <button
         type="button"
         className="cl-skip-link"

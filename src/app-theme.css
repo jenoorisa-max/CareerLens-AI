@@ -1,0 +1,205 @@
+/* =============================================================================
+   Dashboard and the five tools: the Premium Lavender look of the homepage.
+
+   Visual only. Everything is scoped to .cl-app-bg (the app root in App.tsx), so
+   the homepage (.lp, src/landing.css) is never affected. The shared design
+   tokens are re-pointed at the homepage palette, then the shared cl-* classes
+   are refined. data-tool-accent on the app root gives each tool the accent it
+   has on the homepage (tests/frontend/app-theme.test.mts).
+   ========================================================================== */
+
+@layer components {
+  .cl-app-bg {
+    --color-primary: #7651a8;
+    --color-primary-strong: #64428f;
+    --color-primary-deep: #533579;
+    --color-lavender: #9b72cf;
+    --color-lavender-soft: #f1e8fd;
+    --color-canvas: #f9f6fe;
+    --color-ink: #21163a;
+    --color-ink-muted: #5c5175;
+    --color-line: #e6dcf5;
+    --color-focus: #7651a8;
+    --text-heading: clamp(1.625rem, 1.25rem + 1.4vw, 2.25rem);
+    --text-heading--line-height: 1.15;
+    --text-heading--letter-spacing: -0.025em;
+    --radius-card: 1.35rem;
+    --shadow-card: 0 1px 2px rgb(83 53 121 / 0.05), 0 14px 30px -22px rgb(83 53 121 / 0.32);
+    --shadow-card-hover: 0 2px 4px rgb(83 53 121 / 0.05), 0 26px 46px -24px rgb(83 53 121 / 0.45);
+    --shadow-focus: 0 0 0 3px rgb(155 114 207 / 0.32);
+
+    --a-strong: #64428f;
+    --a-mid: #9b72cf;
+    --a-tint: #e9ddfb;
+
+    background:
+      radial-gradient(46rem 30rem at 100% 0, rgb(244 205 239 / 0.6), transparent 70%),
+      radial-gradient(48rem 30rem at 22% 0, rgb(201 176 238 / 0.5), transparent 70%),
+      radial-gradient(44rem 34rem at 100% 46rem, rgb(221 235 255 / 0.75), transparent 70%),
+      linear-gradient(180deg, #f1e8fd, #f7f2ff 34rem, #faf7ff);
+  }
+
+  /* --- One accent per tool, as on the homepage: the open tool, its sidebar entry, its Dashboard card --- */
+  .cl-app-bg[data-tool-accent="skill-gap"],
+  .cl-app-bg [data-tool="skill-gap"],
+  .cl-app-bg [aria-label="Dashboard navigation"] > :nth-child(3) { --a-strong: #35599c; --a-mid: #7fa6e8; --a-tint: #ddebff; }
+  .cl-app-bg[data-tool-accent="roadmap"],
+  .cl-app-bg [data-tool="roadmap"],
+  .cl-app-bg [aria-label="Dashboard navigation"] > :nth-child(4) { --a-strong: #8c3d7d; --a-mid: #d18fc6; --a-tint: #f4ddf2; }
+  .cl-app-bg[data-tool-accent="cv"],
+  .cl-app-bg [data-tool="cv"],
+  .cl-app-bg [aria-label="Dashboard navigation"] > :nth-child(5) { --a-strong: #4a4aa3; --a-mid: #8f8fe0; --a-tint: #e3e4ff; }
+  .cl-app-bg[data-tool-accent="interview"],
+  .cl-app-bg [data-tool="interview"],
+  .cl-app-bg [aria-label="Dashboard navigation"] > :nth-child(6) { --a-strong: #7b3a94; --a-mid: #bd83d3; --a-tint: #f0dcfa; }
+  .cl-app-bg [data-tool="finder"],
+  .cl-app-bg [aria-label="Dashboard navigation"] > :nth-child(-n + 2) { --a-strong: #64428f; --a-mid: #9b72cf; --a-tint: #e9ddfb; }
+
+  /* --- Cards --- */
+  .cl-app-bg .cl-card {
+    border-color: color-mix(in srgb, var(--a-mid) 24%, #ffffff);
+  }
+  .cl-app-bg .cl-card-hero {
+    border-color: rgb(255 255 255 / 0.95);
+    border-radius: 1.75rem;
+    background:
+      radial-gradient(30rem 18rem at 100% 0%, color-mix(in srgb, var(--a-mid) 27%, transparent), transparent 70%),
+      radial-gradient(24rem 14rem at 62% 120%, rgb(244 221 242 / 0.85), transparent 70%),
+      linear-gradient(120deg, #ffffff 30%, color-mix(in srgb, var(--a-tint) 80%, #ffffff));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--a-mid) 26%, transparent),
+      0 26px 50px -40px color-mix(in srgb, var(--a-strong) 50%, transparent);
+  }
+  .cl-app-bg .cl-card-hero::after {
+    width: 26rem;
+    height: 15rem;
+    background-image: radial-gradient(color-mix(in srgb, var(--a-strong) 34%, transparent) 1px, transparent 1.4px);
+    background-size: 16px 16px;
+  }
+  .cl-app-bg .cl-card-accent {
+    border-color: transparent;
+    background:
+      linear-gradient(150deg, #ffffff 45%, color-mix(in srgb, var(--a-tint) 62%, #ffffff)) padding-box,
+      linear-gradient(135deg, var(--a-mid), color-mix(in srgb, var(--a-mid) 35%, #ffffff) 50%, #f4ddf2) border-box;
+    box-shadow: 0 22px 40px -34px color-mix(in srgb, var(--a-strong) 50%, transparent), var(--shadow-card);
+  }
+  .cl-app-bg .cl-card-tint {
+    background: linear-gradient(120deg, color-mix(in srgb, var(--a-tint) 80%, #ffffff), #ffffff 85%);
+  }
+  .cl-app-bg .cl-accent-top {
+    background-image: linear-gradient(90deg, var(--a-strong), var(--a-mid));
+    background-size: 100% 4px;
+  }
+  .cl-app-bg .cl-card-interactive:hover,
+  .cl-app-bg .cl-card-interactive:focus-within {
+    border-color: var(--a-mid);
+  }
+
+  /* --- Eyebrows, icons, progress --- */
+  .cl-app-bg .cl-card-hero .cl-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--a-mid) 45%, #ffffff);
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.8);
+    padding: 0.3rem 0.85rem;
+    color: var(--a-strong);
+  }
+  .cl-app-bg .cl-card-hero .cl-eyebrow::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--a-strong), var(--a-mid));
+  }
+  .cl-app-bg .cl-eyebrow {
+    color: var(--a-strong);
+  }
+  .cl-app-bg .cl-icon-tile {
+    background: linear-gradient(135deg, var(--a-tint), #ffffff);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a-mid) 45%, #ffffff);
+    color: var(--a-strong);
+  }
+  .cl-app-bg .cl-icon-tile-solid,
+  .cl-app-bg [data-tool] .cl-icon-tile {
+    background: linear-gradient(140deg, color-mix(in srgb, var(--a-strong) 72%, var(--a-mid)), var(--a-strong));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 12px 20px -10px var(--a-strong);
+    color: #ffffff;
+  }
+  .cl-app-bg .cl-progress-fill {
+    background-image: linear-gradient(90deg, var(--a-strong), var(--a-mid));
+  }
+
+  /* --- Buttons and fields --- */
+  .cl-app-bg .cl-btn-primary {
+    background-image: linear-gradient(120deg, #875abb, #7651a8 60%, #6a4799);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      0 12px 24px -14px rgb(118 81 168 / 0.85);
+  }
+  .cl-app-bg .cl-btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(120deg, #7651a8, #64428f 60%, #533579);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.24),
+      0 18px 30px -14px rgb(118 81 168 / 0.95);
+  }
+  .cl-app-bg .cl-btn-secondary {
+    border-color: rgb(155 114 207 / 0.4);
+  }
+  .cl-app-bg .cl-input {
+    border-color: #d8c9ee;
+    background-color: #fdfbff;
+  }
+  .cl-app-bg .cl-input:hover:not(:disabled):not(:focus):not([aria-invalid="true"]) {
+    border-color: var(--color-lavender);
+  }
+  .cl-app-bg .cl-input:focus {
+    border-color: var(--color-primary);
+    background-color: #ffffff;
+  }
+  .cl-app-bg .cl-input[aria-invalid="true"] {
+    border-color: #dc2626;
+  }
+  .cl-app-bg .cl-label {
+    font-size: 0.8125rem;
+  }
+
+  /* --- Sidebar --- */
+  .cl-app-bg .cl-sidebar-bg {
+    background:
+      radial-gradient(20rem 16rem at 0% 100%, rgb(221 235 255 / 0.8), transparent 70%),
+      radial-gradient(20rem 14rem at 100% 0%, rgb(244 221 242 / 0.65), transparent 70%),
+      linear-gradient(180deg, #ffffff, #faf6ff);
+  }
+  .cl-app-bg .cl-nav-active {
+    background: linear-gradient(90deg, var(--a-tint), color-mix(in srgb, var(--a-tint) 35%, #ffffff));
+    box-shadow:
+      inset 3px 0 0 var(--a-strong),
+      0 10px 20px -18px var(--a-strong);
+  }
+  /* The logo keeps the brand colour whichever tool is open. */
+  .cl-app-bg [aria-label="CareerLens AI home"] { --a-strong: #64428f; --a-mid: #9b72cf; }
+
+  /* Dashboard: a long status text shortens instead of widening the page on phones. */
+  .cl-app-bg .cl-stagger > li {
+    min-width: 0;
+  }
+}
+
+/* Outside the layer, because these refine utility classes. */
+/* The tagline wraps inside the sidebar instead of running past its edge. */
+.cl-app-bg .cl-sidebar-bg [aria-label="CareerLens AI home"] {
+  flex-shrink: 1;
+}
+.cl-app-bg .cl-sidebar-bg [aria-label="CareerLens AI home"] .truncate {
+  white-space: normal;
+  text-wrap: balance;
+}
+/* Sidebar icons carry their tool's accent. */
+.cl-app-bg [aria-label="Dashboard navigation"] .bg-surface {
+  border-color: color-mix(in srgb, var(--a-mid) 40%, #ffffff);
+  color: var(--a-strong);
+}
