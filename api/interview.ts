@@ -1,7 +1,8 @@
 import { handleInterview } from "../src/server/interview/handlers.ts";
 
 // Vercel serverless function: POST /api/interview (Interview Preparation:
-// practice questions, then one evaluation of all the answers). All logic lives in
+// Test Yourself: practice questions, then one evaluation of all the answers;
+// Get Suggestions: one interview guide). All logic lives in
 // src/server/interview/ (shared with server.ts). Text only, so the same 1 MB
 // request limit as the other text endpoints (matching the local Express server).
 const MAX_BODY_BYTES = 1024 * 1024;

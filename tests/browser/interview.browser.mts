@@ -96,7 +96,11 @@ try {
 
   console.log("--- opening the tool sends no AI request");
   await nav("Interview Preparation");
-  check("sidebar opens Interview Preparation with its own form and empty state", (await title()) === "Interview Preparation" && (await has("#iv-role")) && (await has('[data-testid="iv-empty"]')), await title());
+  // Interview Preparation opens on the mode selection screen; this file tests
+  // the Test Yourself mode (Get Suggestions: interview-guide.browser.mts).
+  check("Interview Preparation opens on the mode selection screen", (await has('[data-testid="iv-modes"]')) && (await text("Start Mock Interview")) && (await text("Explore Interview Guide")), null);
+  await js(`document.querySelector('#iv-mode-test').click()`); await sleep(250);
+  check("sidebar opens Interview Preparation with its own form and empty state", (await title()) === "Interview Preparation" && (await js(`!!document.querySelector('#iv-role')?.offsetParent`)) && (await has('[data-testid="iv-empty"]')), await title());
   check("no request was sent by opening it", aiCalls() === 0, api);
   check("Mixed is selected by default; experience level optional", (await js(`document.querySelector('#iv-type-Mixed').checked`)) && (await js(`document.querySelector('#iv-level').value`)) === "", null);
 

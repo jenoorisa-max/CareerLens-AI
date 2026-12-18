@@ -109,6 +109,7 @@ const ok16 = await runCheck("Independent tools: Skill Gap and Roadmap without Ca
 const ok17 = await runCheck("CV Workspace persistence: refresh restores text-based work, no requests, file never stored, Clear CV data, size guard", "tests/browser/cv-persistence.browser.mts", { MOCK_DELAY_MS: "300" });
 const ok18 = await runCheck("Opening Skill Gap or Roadmap sends no AI request (sidebar, mobile menu, Dashboard, Landing Page, Start from); buttons still generate", "tests/browser/navigation-requests.browser.mts", { MOCK_SKILLGAP: "ok", MOCK_DELAY_MS: "300" });
 const ok19 = await runCheck("Interview Preparation: no request on open or typing, questions, one-request evaluation, partial answers, refresh, errors, cooldown, mobile; five tools on the Landing Page", "tests/browser/interview.browser.mts", { MOCK_DELAY_MS: "800" });
-const allOk = ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15 && ok16 && ok17 && ok18 && ok19;
+const ok20 = await runCheck("Interview modes: selection screen (mouse + keyboard), Get Suggestions in one request, all guide sections, errors, switching keeps progress, refresh, 1440/1024/768/390px", "tests/browser/interview-guide.browser.mts", { MOCK_DELAY_MS: "800" });
+const allOk = ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15 && ok16 && ok17 && ok18 && ok19 && ok20;
 console.log(`\nBROWSER CHECKS: ${allOk ? "all passed" : "FAILED"}`);
 process.exit(allOk ? 0 : 1);
