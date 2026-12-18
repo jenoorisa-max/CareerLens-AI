@@ -401,16 +401,16 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
               </p>
               {/* Each sentence of the tagline on its own line (sm and up). */}
               <h1 className="mt-5 text-display font-extrabold text-ink">
-                Discover Your Career.{" "}
-                <span className="cl-text-gradient block">Build Your Future.</span>
+                Don't Just Dream About Your Future.{" "}
+                <span className="cl-text-gradient block">Build It.</span>
               </h1>
               <p className="mx-auto mt-5 max-w-reading text-lg leading-relaxed text-ink-muted">
-                CareerLens AI helps you explore career paths that suit your studies, skills and goals, see exactly
-                which skills you still need, and follow a personalized learning roadmap to get there.
+                From finding your career path to strengthening your skills, CV, and interview confidence — take your
+                next step with CareerLens AI.
               </p>
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 <button type="button" onClick={onGetStarted} className="cl-btn cl-btn-primary px-6 py-3 text-base">
-                  Get Started
+                  Start Your Career Journey
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <a href="#features" className="cl-btn cl-btn-secondary px-6 py-3 text-base">

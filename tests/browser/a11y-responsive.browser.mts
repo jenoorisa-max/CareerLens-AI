@@ -173,7 +173,7 @@ try {
   check("first Tab focuses a visible 'Skip to main content' link", (await js(`document.activeElement.textContent.trim()`)) === "Skip to main content" && (await js(`document.activeElement.getBoundingClientRect().top >= 0`)));
   await key("Enter", "Enter", 13);
   check("activating it moves focus to the main content (no hash change)", (await js(`document.activeElement.id`)) === "main-content" && (await js(`location.hash`)) === "");
-  check("tagline unchanged: h1 'Discover Your Career. Build Your Future.'", (await js(`document.querySelector('h1').textContent`)) === "Discover Your Career. Build Your Future.");
+  check("hero headline: h1 'Don't Just Dream About Your Future. Build It.'", (await js(`document.querySelector('h1').textContent`)) === "Don't Just Dream About Your Future. Build It.");
   check("gradient headline keeps large-text contrast (darkest stop vs canvas >= 3:1; forced-colours fallback in CSS)",
     await js(`getComputedStyle(document.querySelector('h1 .cl-text-gradient')).backgroundImage.includes('linear-gradient')`));
   await layoutAllWidths("Landing Page");

@@ -21,7 +21,7 @@ const check = (l: string, ok: boolean, d?: unknown) => { ok ? pass++ : fail++; c
 const viewport = (w: number, h: number, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
 const click = (expr: string) => js(`(${expr}).click()`);
 const btnText = (t: string, scope = "document") => `[...${scope}.querySelectorAll('button, a')].find(b => b.offsetParent !== null && b.textContent.trim().includes(${JSON.stringify(t)}))`;
-const onLanding = () => js(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes('Discover Your Career.') && !document.querySelector('#student-name')`);
+const onLanding = () => js(`!!document.querySelector('h1') && document.querySelector('h1').textContent.includes('Just Dream About Your Future.') && !document.querySelector('#student-name')`);
 const onApp = () => js(`location.hash === '#/app' && !!document.querySelector('aside, header') && !!document.querySelector('main') && !document.querySelector('[aria-label="Main navigation"]')`);
 const noOverflow = () => js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`);
 async function key(k: string, code: string, vk: number, shift = false) {
@@ -45,7 +45,7 @@ try {
 
   console.log("--- desktop landing");
   check("'/' shows the Landing Page (not the app)", await onLanding());
-  check("tagline is the h1", (await js(`document.querySelector('h1').textContent`)) === "Discover Your Career. Build Your Future.", await js(`document.querySelector('h1').textContent`));
+  check("hero headline is the h1", (await js(`document.querySelector('h1').textContent`)) === "Don't Just Dream About Your Future. Build It.", await js(`document.querySelector('h1').textContent`));
   check("desktop nav links visible: Home, Features, How It Works, About", await js(`['Home','Features','How It Works','About'].every(t => [...document.querySelectorAll('[aria-label="Main navigation"] a')].some(a => a.textContent === t && a.offsetParent !== null))`));
   check("no AI request made by viewing the Landing Page", api.length === 0, api);
   check("no horizontal overflow at 1280px", await noOverflow());

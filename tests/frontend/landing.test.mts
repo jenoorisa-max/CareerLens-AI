@@ -12,12 +12,15 @@ const text = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp
 
 console.log("--- branding and hero");
 check("brand 'CareerLens AI' present", /CareerLens\s*<span[^>]*>AI<\/span>/.test(html), null);
-check("hero h1 is the tagline 'Discover Your Career. Build Your Future.'",
-  /<h1[^>]*>Discover Your Career\.\s*<span[^>]*>Build Your Future\.<\/span><\/h1>/.test(html), html.match(/<h1[\s\S]*?<\/h1>/)?.[0]);
+check("hero h1 is 'Don't Just Dream About Your Future. Build It.'",
+  /<h1[^>]*>Don(?:'|&#x27;)t Just Dream About Your Future\.\s*<span[^>]*>Build It\.<\/span><\/h1>/.test(html), html.match(/<h1[\s\S]*?<\/h1>/)?.[0]);
 check("exactly one h1", (html.match(/<h1\b/g) ?? []).length === 1, null);
-check("hero description mentions career paths, skill gaps and learning roadmaps",
+check("hero description is the approved copy",
+  text.includes("From finding your career path to strengthening your skills, CV, and interview confidence — take your next step with CareerLens AI."), null);
+check("page still mentions career paths, skill gaps and learning roadmaps",
   /career paths/i.test(text) && /skills you still need|skill gap/i.test(text) && /learning roadmap/i.test(text), null);
-check("'Get Started' buttons present (nav, hero, final CTA, footer)", (text.match(/Get Started/g) ?? []).length >= 4, (text.match(/Get Started/g) ?? []).length);
+check("hero button is 'Start Your Career Journey' (once)", (text.match(/Start Your Career Journey/g) ?? []).length === 1, null);
+check("'Get Started' buttons present (nav, final CTA, footer)", (text.match(/Get Started/g) ?? []).length >= 3, (text.match(/Get Started/g) ?? []).length);
 check("'Explore Features' links to #features", /<a href="#features"[^>]*>Explore Features<\/a>/.test(html), null);
 
 console.log("--- navigation and sections");
@@ -46,7 +49,7 @@ check("footer has brand and tagline", /<footer[\s\S]*CareerLens[\s\S]*Discover Y
 
 console.log("--- honesty rules (no fabricated content, no invented features)");
 check("no percentages or numeric claims ('%', 'users', 'students helped', ratings)", !/\d+\s*%|\b\d[\d,.]*\+?\s*(users|students|learners|careers matched|reviews)\b|★|out of 5/i.test(text), text.match(/\d+\s*%/)?.[0]);
-check("no testimonials or quotes from people", !/testimonial|“|”|said|— [A-Z][a-z]+ [A-Z]/i.test(text), null);
+check("no testimonials or quotes from people", !/testimonial|“|”|said/i.test(text) && !/— [A-Z][a-z]+ [A-Z]/.test(text), null);
 check("no login / sign-up / account system invented", !/log ?in|sign ?in|sign ?up\b(?! required)|create (an )?account|password/i.test(text.replace(/No sign-up required/g, "")), null);
 {
   const preview = html.match(/Example preview[\s\S]*?<\/section>/)?.[0] ?? "";

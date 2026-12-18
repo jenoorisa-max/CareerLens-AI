@@ -91,7 +91,7 @@ check("Roadmap announces a finished roadmap, silent while loading",
   live(h(LR, { ...lrBase, roadmap, isLoading: false })).includes("Learning roadmap for Data Analyst is ready.") && live(h(LR, { ...lrBase, roadmap: null, isLoading: true })).includes(""), null);
 
 const landing = h((await import(`${root}/src/components/LandingPage.tsx`)).default, { onGetStarted: noop, onOpenFeature: noop });
-check("tagline and product name unchanged", /<h1[^>]*>Discover Your Career\.\s*<span[^>]*>Build Your Future\.<\/span><\/h1>/.test(landing) && landing.includes("CareerLens"), null);
+check("hero headline (gradient second line) and product name as approved", /<h1[^>]*>Don(?:'|&#x27;)t Just Dream About Your Future\.\s*<span class="cl-text-gradient block">Build It\.<\/span><\/h1>/.test(landing) && landing.includes("CareerLens"), null);
 check("Landing: decorative step connector is outside the list (valid <ol>, 5 steps: 1, 2, then 5 columns)",
   /aria-hidden="true" class="pointer-events-none absolute[^"]*border-dashed[^"]*xl:block/.test(landing) && (landing.match(/<ol class="cl-reveal-group relative grid gap-6 md:grid-cols-2 xl:grid-cols-5">([\s\S]*?)<\/ol>/)?.[1].match(/<li\b/g) ?? []).length === 5, null);
 
