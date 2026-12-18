@@ -60,6 +60,8 @@ console.log("--- one identity per tool");
   check("five different accent colours", accents.size === 5, [...accents]);
   const cards = [...html.matchAll(/<li data-tool-accent="([^"]+)" class="[^"]*lp-feature/g)].map((m) => m[1]);
   check("each feature card uses its own accent", cards.join() === "finder,skill-gap,roadmap,cv,interview", cards);
+  const hero = html.match(/<section id="home"[\s\S]*?<div class="cl-enter-late/)?.[0] ?? "";
+  check("nothing floats beside the headline: the hero text area holds only the approved content", hero.length > 0 && !/Career path<|Interview practice|lp-float/.test(hero), null);
   check("each feature card has its own artwork", (html.match(/lp-scene /g) ?? []).length === 5, (html.match(/lp-scene /g) ?? []).length);
 }
 
@@ -80,7 +82,7 @@ console.log("--- reduced motion");
 {
   const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
   const looping = [...css.slice(0, css.indexOf("@media (prefers-reduced-motion")).matchAll(/(\.lp-[a-z-]+)(?:::after)? \{[^}]*animation:/g)].map((m) => m[1]);
-  check(`every looping decoration stops (${looping.join(", ")})`, looping.length === 4 && looping.every((c) => new RegExp(`\\${c}(::after)?[,\\s]`).test(reduced)) && /animation: none/.test(reduced), looping);
+  check(`every looping decoration stops (${looping.join(", ")})`, looping.length === 3 && looping.every((c) => new RegExp(`\\${c}(::after)?[,\\s]`).test(reduced)) && /animation: none/.test(reduced), looping);
   check("hover lifts stop too", /\.lp-feature:hover[\s\S]*transform: none/.test(reduced), null);
 }
 

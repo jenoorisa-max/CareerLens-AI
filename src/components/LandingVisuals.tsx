@@ -29,38 +29,6 @@ const Line = ({ w, strong = false }: { w: string; strong?: boolean }) => (
   <span className={`lp-line ${strong ? "lp-line-strong" : ""}`} style={{ width: w }} />
 );
 
-/** Small interface cards floating beside the headline on wide screens. */
-export function HeroFloats() {
-  return (
-    <div className="pointer-events-none absolute inset-0 hidden xl:block" aria-hidden="true">
-      <div data-tool-accent="finder" className="lp-float lp-float-card absolute left-2 top-64 w-56 p-4 text-left">
-        <div className="flex items-center gap-3">
-          <span className="lp-icon flex h-10 w-10 items-center justify-center rounded-xl"><Compass className="h-5 w-5" /></span>
-          <div>
-            <p className="text-[11px] font-medium text-ink-muted">Career path</p>
-            <p className="font-display text-sm font-bold text-ink">UX Designer</p>
-          </div>
-        </div>
-        <div className="mt-4 space-y-2"><Line w="92%" strong /><Line w="74%" /><Line w="56%" /></div>
-      </div>
-
-      <div data-tool-accent="interview" className="lp-float-slow lp-float-card absolute right-2 top-60 w-56 p-4 text-left">
-        <div className="flex items-center gap-3">
-          <span className="lp-icon flex h-10 w-10 items-center justify-center rounded-xl"><MessagesSquare className="h-5 w-5" /></span>
-          <div>
-            <p className="text-[11px] font-medium text-ink-muted">Interview practice</p>
-            <p className="font-display text-sm font-bold text-ink">Your feedback</p>
-          </div>
-        </div>
-        <ul className="mt-3.5 space-y-2 text-xs font-medium text-ink">
-          <li className="flex items-center gap-2"><CheckCircle2 className="lp-accent-text h-4 w-4" /> Clear structure</li>
-          <li className="flex items-center gap-2"><Sparkles className="lp-accent-text h-4 w-4" /> Stronger example</li>
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 /** The AI core above the showcase, with a line of light to each of the five tools. */
 export function AiCore() {
   const ends: Array<[number, string]> = [[100, "#9b72cf"], [300, "#7fa6e8"], [500, "#d18fc6"], [700, "#8f8fe0"], [900, "#bd83d3"]];

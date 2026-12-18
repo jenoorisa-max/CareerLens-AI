@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { ActiveTab } from "../types/career";
-import { AiCore, FeatureScene, HeroFloats, STEP_ICONS, TOOL_ACCENTS, Wave } from "./LandingVisuals";
+import { AiCore, FeatureScene, STEP_ICONS, TOOL_ACCENTS, Wave } from "./LandingVisuals";
 
 interface LandingPageProps {
   /** Opens the existing application (Dashboard). */
@@ -400,7 +400,6 @@ export default function LandingPage({ onGetStarted, onOpenFeature }: LandingPage
         {/* Hero */}
         <section id="home" className="cl-hero-bg scroll-mt-20 overflow-hidden">
           <div className="cl-container relative pb-28 pt-12 sm:pb-36 sm:pt-16">
-            <HeroFloats />
             <div className="cl-stagger mx-auto max-w-3xl text-center">
               <p className="cl-badge">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
